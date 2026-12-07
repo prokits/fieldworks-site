@@ -36,11 +36,8 @@ export function Nav() {
           ))}
         </nav>
         <div className="nav__cta">
-          <a className="btn btn--ghost" href="#foreman">
-            See Foreman
-          </a>
           <a className="btn btn--ink" href="#contact">
-            Book a site walk
+            Book Visit
           </a>
         </div>
         <button className="nav__menu" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -54,7 +51,7 @@ export function Nav() {
           </a>
         ))}
         <a className="btn btn--ink btn--lg" href="#contact" onClick={() => setOpen(false)}>
-          Book a site walk
+          Book Visit
         </a>
       </div>
     </header>

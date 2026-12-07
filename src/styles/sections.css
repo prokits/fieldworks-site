@@ -69,27 +69,6 @@
   width: min(560px, calc(100% - 32px));
 }
 
-.pill-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 14px 6px 10px;
-  margin-bottom: 22px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, 0.6);
-  font-size: 0.86rem;
-  font-weight: 480;
-  color: var(--ink-2);
-  transition:
-    background 0.25s var(--ease),
-    border-color 0.25s var(--ease);
-}
-.pill-link:hover {
-  background: #fff;
-  border-color: rgba(19, 19, 19, 0.28);
-}
-.pill-link__dot,
 .status__dot {
   width: 8px;
   height: 8px;
@@ -489,9 +468,6 @@
     -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 84%, transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 84%, transparent 100%);
   }
-  .pill-link__long {
-    display: none;
-  }
   .foreman-panel__app,
   .foreman-panel__sep {
     display: none;
@@ -502,9 +478,6 @@
 @media (max-height: 820px) and (min-width: 901px) {
   .hero {
     padding-top: 92px;
-  }
-  .pill-link {
-    margin-bottom: 16px;
   }
   .hero__title {
     font-size: clamp(2.8rem, 5.4vw, 5.2rem);

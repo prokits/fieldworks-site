@@ -200,7 +200,7 @@ const PLANS = [
     price: 'Base + per unit',
     sub: 'A monthly base plus a rate per pallet, part or pick.',
     points: ['No capex — we own the robot', 'Integration, service and Foreman included', 'Uptime SLA with service credits', 'Add volume without a new contract'],
-    cta: 'Price my cell',
+    cta: 'Price My Cell',
     featured: true,
   },
   {
@@ -208,14 +208,14 @@ const PLANS = [
     price: 'Flat monthly',
     sub: 'One fixed fee per cell, unlimited cycles.',
     points: ['Predictable opex', 'Same SLA, spares and support', 'Upgrade hardware mid-term', 'Ideal for steady volumes'],
-    cta: 'Talk to sales',
+    cta: 'Talk to Sales',
   },
   {
     name: 'Turnkey',
     price: 'Buy the cell',
     sub: 'Own it outright, keep us on for care.',
     points: ['Capex-friendly for owned lines', 'Fieldworks Care: monitoring & spares', 'New skills as they ship', 'Full documentation & training'],
-    cta: 'Request a quote',
+    cta: 'Request a Quote',
   },
 ]
 
@@ -422,7 +422,7 @@ export function Contact({ task, setTask }: { task: string; setTask: (t: string) 
               <h3 className="h3">Got it. An engineer will be in touch.</h3>
               <p className="muted">We usually reply within one business day. Feel free to send a line video in the meantime.</p>
               <button className="btn btn--ghost" onClick={() => setSent(false)}>
-                Send another
+                Send Another
               </button>
             </div>
           ) : (
@@ -456,7 +456,7 @@ export function Contact({ task, setTask }: { task: string; setTask: (t: string) 
                   </select>
                 </label>
                 <button className="btn btn--ink btn--lg" type="submit">
-                  Book a site walk <Icon.Arrow width={16} height={16} />
+                  Book a Site Walk <Icon.Arrow width={16} height={16} />
                 </button>
               </div>
             </form>

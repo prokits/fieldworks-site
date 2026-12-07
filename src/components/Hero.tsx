@@ -56,19 +56,6 @@ export function Hero({ onTask }: { onTask: (text: string) => void }) {
   return (
     <section className="hero" id="top">
       <div className="wrap hero__head">
-        <motion.a
-          href="#applications"
-          className="pill-link"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <span className="pill-link__dot" />
-          <span>
-            Now deploying palletizing<span className="pill-link__long"> &amp; machine-tending cells</span>
-          </span>
-          <Icon.Arrow width={14} height={14} />
-        </motion.a>
         <h1 className="display hero__title">
           {['We put robots', 'to work.'].map((line, i) => (
             <span className="hero__line" key={line}>
@@ -201,7 +188,7 @@ function TaskPrompt({ onSubmit }: { onSubmit: (text: string) => void }) {
       <div className="prompt__row">
         <label className="prompt__attach">
           <Icon.Clip width={15} height={15} />
-          <span>{file ? file : 'Attach a floor plan or line video'}</span>
+          <span>{file ? file : 'Attach a Floor Plan or Line Video'}</span>
           <input type="file" hidden accept="image/*,video/*,.pdf,.dwg,.dxf" onChange={(e) => setFile(e.target.files?.[0]?.name ?? null)} />
         </label>
         <button className="prompt__send" type="submit" aria-label="Send to an engineer">

@@ -304,7 +304,7 @@ export function Applications() {
               <p>Welding, dispensing, sanding, line-side assembly. We’ll tell you straight if it won’t pencil out.</p>
             </div>
             <a className="btn btn--ink" href="#contact">
-              Describe the job
+              Describe the Job
             </a>
           </Reveal>
         </div>
@@ -362,7 +362,7 @@ export function Process() {
                 commitments, not estimates.
               </p>
               <a className="btn btn--ink btn--lg" href="#contact">
-                Book a site walk <svg className="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                Book a Site Walk <svg className="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               </a>
             </Reveal>
           </div>
