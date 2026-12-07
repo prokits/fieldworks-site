@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { Bx, Cy, G, M, MX, Static, TX, type V3 } from './kit'
+import { Bx, Cy, G, M, MX, Static, type V3 } from './kit'
 import { B } from './layout'
 import { Strut } from './Building'
-import { Crate, LoadedPallet, Person } from './props'
+import { Crate, LoadedPallet } from './props'
+import { Model, SKIN } from './models'
 
 /*
  * Outside the walls: the Fieldworks site office (two stacked containers with an
@@ -12,12 +12,6 @@ import { Crate, LoadedPallet, Person } from './props'
  * east dock with the next robot still in its crate.
  */
 
-const ribs = (color: string, len: number) => {
-  const t = TX.cladding.clone()
-  t.repeat.set(len / 0.28, 1)
-  t.needsUpdate = true
-  return new THREE.MeshStandardMaterial({ map: t, color, roughness: 0.62, metalness: 0.1 })
-}
 
 const CL = 6.06
 const CH = 2.59
@@ -36,24 +30,14 @@ function Container({
   door?: number
   windows: number[]
 }) {
+  const skin = useMemo(() => ({ ...SKIN.container, mat14: body }), [body])
   return (
     <group position={position}>
-      <mesh geometry={G.box} material={body} scale={[CL - 0.1, CH - 0.16, CD - 0.06]} position={[0, CH / 2, 0]} castShadow receiveShadow />
-      {/* corner posts + rails */}
-      {[-1, 1].map((sx) =>
-        [-1, 1].map((sz) => (
-          <Bx key={`${sx}${sz}`} s={[0.16, CH, 0.16]} p={[(sx * (CL - 0.16)) / 2, CH / 2, (sz * (CD - 0.16)) / 2]} m={trim} />
-        )),
-      )}
-      {[0.06, CH - 0.06].map((y) => (
-        <group key={y}>
-          <Bx s={[CL, 0.12, 0.12]} p={[0, y, CD / 2 - 0.06]} m={trim} />
-          <Bx s={[CL, 0.12, 0.12]} p={[0, y, -CD / 2 + 0.06]} m={trim} />
-        </group>
-      ))}
+      {/* the model runs along its z; turned to run along x */}
+      <Model k="container" size={[CD, CH, CL]} skin={skin} rotationY={Math.PI / 2} />
       {/* lit windows on the long side */}
       {windows.map((x) => (
-        <group key={x} position={[x, 1.45, CD / 2 + 0.005]}>
+        <group key={x} position={[x, 1.45, CD / 2 + 0.02]}>
           <Bx s={[1.12, 0.86, 0.05]} m={M.graphite} />
           <mesh geometry={G.plane} material={M.glowWarm} position={[0, 0, 0.028]} scale={[1.0, 0.74, 1]} />
           <Bx s={[0.03, 0.74, 0.03]} p={[0, 0, 0.04]} m={M.graphite} cast={false} />
@@ -61,7 +45,7 @@ function Container({
         </group>
       ))}
       {door !== undefined && (
-        <group position={[door, 1.08, CD / 2 + 0.01]}>
+        <group position={[door, 1.08, CD / 2 + 0.025]}>
           <Bx s={[0.96, 2.06, 0.06]} m={M.graphite} />
           <Bx s={[0.86, 1.98, 0.04]} p={[0, -0.02, 0.02]} m={M.signal} />
           <Bx s={[0.04, 0.16, 0.05]} p={[0.32, 0, 0.05]} m={M.steel} />
@@ -123,47 +107,15 @@ function Stair({
   )
 }
 
-const cabGeo = new RoundedBoxGeometry(2.05, 2.45, 2.42, 3, 0.2)
-
-/** Box truck backed onto the east dock. Faces +X. */
+/** Box truck backed onto the east dock, rear at x = 0, facing +X. */
 function Truck({ position }: { position: V3 }) {
-  const wheels: [number, number][] = [
-    [1.35, 1],
-    [2.4, 1],
-    [6.95, 1],
-  ]
   return (
     <group position={position}>
-      {/* chassis */}
-      <Bx s={[7.4, 0.32, 1.7]} p={[3.75, 0.86, 0]} m={M.graphite} />
-      {/* box body */}
-      <Bx s={[5.8, 2.85, 2.5]} p={[2.9, 2.6, 0]} m={M.paint} />
-      <Bx s={[5.82, 0.14, 2.52]} p={[2.9, 1.24, 0]} m={M.graphite} />
-      <Bx s={[5.8, 0.16, 0.01]} p={[2.9, 1.52, 1.256]} m={M.signal} cast={false} />
-      <mesh geometry={G.plane} material={MX.label} position={[3.0, 3.25, 1.257]} scale={[3.4, 0.425, 1]} />
-      <Bx s={[0.08, 2.85, 2.52]} p={[5.82, 2.6, 0]} m={M.paintShade} />
-      {/* cab */}
-      <mesh geometry={cabGeo} material={M.paint} position={[6.95, 2.05, 0]} castShadow receiveShadow />
-      <Bx s={[0.06, 0.95, 2.1]} p={[7.97, 2.6, 0]} r={[0, 0, 0.12]} m={M.darkGlass} />
-      <Bx s={[0.9, 0.72, 0.03]} p={[7.15, 2.65, 1.215]} m={M.darkGlass} />
-      <Bx s={[0.02, 1.6, 0.02]} p={[6.55, 1.95, 1.222]} m={M.graphite} cast={false} />
-      <Bx s={[0.12, 0.45, 0.06]} p={[7.6, 2.75, 1.32]} m={M.graphite} />
-      <Bx s={[0.18, 0.5, 2.46]} p={[8.0, 0.98, 0]} m={M.graphite} />
-      <Bx s={[0.04, 0.14, 0.4]} p={[8.0, 1.45, 0.86]} m={M.glowWhite} cast={false} />
-      <Bx s={[0.04, 0.14, 0.4]} p={[8.0, 1.45, -0.86]} m={M.glowWhite} cast={false} />
-      <Bx s={[0.08, 0.38, 2.3]} p={[7.98, 1.65, 0]} m={M.graphite} />
-      {/* wheels */}
-      {wheels.map(([x]) =>
-        [-1, 1].map((s) => (
-          <group key={`${x}${s}`} position={[x, 0.48, s * 1.02]}>
-            <Cy rad={0.48} h={0.32} axis="z" m={M.rubber} />
-            <Cy rad={0.26} h={0.34} axis="z" m={M.steel} />
-          </group>
-        )),
-      )}
-      {[1.87, 6.95].map((x) => (
-        <Bx key={x} s={[x < 3 ? 2.2 : 1.15, 0.08, 2.5]} p={[x, 1.05, 0]} m={M.graphite} />
-      ))}
+      {/* the model faces its +z; turned to face +X */}
+      <Model k="truck" size={[2.3, 2.95, 8.0]} skin={SKIN.truck} position={[4.0, 0, 0]} rotationY={Math.PI / 2} />
+      {/* livery on the cargo box side facing the street */}
+      <Bx s={[6.0, 0.12, 0.01]} p={[3.15, 1.18, 1.165]} m={M.signal} cast={false} />
+      <mesh geometry={G.plane} material={MX.label} position={[3.1, 2.25, 1.168]} scale={[3.0, 0.375, 1]} />
     </group>
   )
 }
@@ -171,8 +123,8 @@ function Truck({ position }: { position: V3 }) {
 export function Yard() {
   const mats = useMemo(
     () => ({
-      slate: ribs('#7D8EA3', CL),
-      sand: ribs('#F2EEE6', CL),
+      slate: new THREE.MeshStandardMaterial({ color: '#7D8EA3', roughness: 0.62, metalness: 0.1 }),
+      sand: new THREE.MeshStandardMaterial({ color: '#F2EEE6', roughness: 0.62, metalness: 0.1 }),
       slateTrim: new THREE.MeshStandardMaterial({ color: '#46546A', roughness: 0.6 }),
       sandTrim: new THREE.MeshStandardMaterial({ color: '#CFC9BE', roughness: 0.6 }),
     }),
@@ -186,6 +138,15 @@ export function Yard() {
         <Container position={[xo, 0, -0.9]} body={mats.slate} trim={mats.slateTrim} windows={[-1.6, 0.2, 1.9]} door={-2.55} />
         <Container position={[xo - 0.4, CH, -0.9]} body={mats.sand} trim={mats.sandTrim} windows={[0.6, 2.05]} door={-1.0} />
         <Stair x0={xo + CL / 2 + 0.25} rise={CH} run={3.6} z={-0.9 + CD / 2 + 0.55} landing={2.6} />
+        {/* trees and a planter on the apron, like an architect's model */}
+        {[
+          [xo - 4.2, -2.7, 3.6],
+          [xo - 3.1, -3.7, 3.0],
+          [xo + 3.9, -3.9, 3.3],
+        ].map(([x, z, h]) => (
+          <Model key={x} k="tree" height={h} position={[x, 0, z]} />
+        ))}
+        <Model k="planter" size={[1.3, 0.55, 0.95]} position={[xo - 1.2, 0, 1.25]} />
         {/* pallets of kit waiting to go in */}
         <LoadedPallet position={[B.x0 - 0.9, 0, 2.5]} layers={2} />
         <Crate position={[xo - 3.9, 0, 1.3]} rotationY={0.18} />
@@ -202,19 +163,10 @@ export function Yard() {
           [B.x1 + 6.6, 2.2],
           [B.x1 + 8.9, 1.6],
         ].map(([x, z]) => (
-          <group key={x} position={[x, 0, z]}>
-            <Bx s={[0.38, 0.03, 0.38]} p={[0, 0.015, 0]} m={M.graphite} />
-            <mesh geometry={G.cone} material={M.cone} scale={[0.15, 0.62, 0.15]} position={[0, 0.34, 0]} castShadow />
-            <Cy rad={0.105} h={0.07} p={[0, 0.36, 0]} m={M.reflective} />
-          </group>
+          <Model key={x} k="cone" size={[0.38, 0.66, 0.38]} position={[x, 0, z]} />
         ))}
         <Truck position={[B.x1 + B.w + 0.35, 0, -1.0]} />
         <Crate position={[B.x1 + 4.2, 0, 1.55]} w={1.3} d={1.05} h={1.15} rotationY={-0.08} />
-        {/* people */}
-        <Person position={[xo - 2.0, CH + 0.04, -0.9 + CD / 2 + 0.55]} rotationY={0.3} skin={1} />
-        <Person position={[xo + 2.2, 0, 1.75]} rotationY={-0.4} skin={3} hat="hazard" />
-        <Person position={[B.x1 + 5.6, 0, 1.75]} rotationY={-0.25} skin={0} tablet />
-        <Person position={[B.x1 + 2.8, 0, 1.2]} rotationY={0.9} skin={2} hat="hazard" />
       </Static>
     </group>
   )

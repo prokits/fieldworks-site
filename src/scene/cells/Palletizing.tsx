@@ -1,10 +1,11 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { Bx, FloorQuad, FloorRect, G, M, MX, Static, floorNumber, type V3 } from '../kit'
+import { Bx, FloorQuad, FloorRect, G, M, MX, Static, decal, floorNumber, type V3 } from '../kit'
 import { IndustrialArm, IRB6700, type ArmHandle } from '../RobotArm'
 import { LIVERY } from '../livery'
-import { Conveyor, Fence, Hmi, Pallet, StackLight, Person } from '../props'
+import { Conveyor, Fence, Hmi, Pallet, StackLight } from '../props'
+import { Carton } from '../models'
 import { newPose, samplePath, up, clamp, type Waypoint } from '../kinematics'
 import { PAL, sim } from '../sim'
 
@@ -69,12 +70,9 @@ export function Palletizing({ position }: { position: V3 }) {
   )
   const num = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
+      decal({
         map: floorNumber('01'),
-        transparent: true,
         roughness: 0.7,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
       }),
     [],
   )
@@ -162,17 +160,13 @@ export function Palletizing({ position }: { position: V3 }) {
 
       {Array.from({ length: POOL }, (_, i) => (
         <group key={i} ref={(g) => void (boxes.current[i] = g)} visible={false}>
-          <mesh geometry={G.carton} material={mats[i].card} position={[0, BOX.h / 2, 0]} castShadow receiveShadow />
-          <mesh geometry={G.box} material={mats[i].tape} scale={[BOX.w + 0.004, 0.004, 0.06]} position={[0, BOX.h + 0.001, 0]} />
+          <Carton size={[BOX.w, BOX.h, BOX.d]} card={mats[i].card} tape={mats[i].tape} />
         </group>
       ))}
 
       <Fence pts={fence} />
       <StackLight position={[2.3, 1.5, -1.15]} mode={() => 'run'} />
       <StackLight position={[-3.95, 2.14, 0.6]} mode={() => 'run'} />
-      <Static>
-        <Person position={[3.35, 0, 2.15]} rotationY={-Math.PI / 2} skin={0} />
-      </Static>
     </group>
   )
 }

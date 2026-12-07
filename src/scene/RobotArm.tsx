@@ -1,7 +1,6 @@
 import { useImperativeHandle, useMemo, useRef, type Ref } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { Bx, Cy, M, type V3 } from './kit'
 import { solveScara, clamp, type ScaraDims } from './kinematics'
 
@@ -278,68 +277,99 @@ function FingerTool({ fl, fr }: { fl: Ref<THREE.Mesh>; fr: Ref<THREE.Mesh> }) {
 const FINGER = new THREE.BoxGeometry(0.018, 0.12, 0.05)
 
 /* ================================================================== */
-/* SCARA                                                               */
+/* SCARA: Epson GX8-C652S                                              */
+/*                                                                     */
+/* Link meshes from Epson's own ROS 2 description                      */
+/* (github.com/Epson-Robots/epson-robot-ros2, Apache-2.0), simplified  */
+/* into public/models/gx8.glb. Unlike the ABB meshes they all share    */
+/* one CAD frame (millimetres, Y up, arm reaching along -Z, base       */
+/* bottom at the origin), so each link is scaled, turned so the arm    */
+/* reaches along +X, and shifted back by its joint's offset.           */
 /* ================================================================== */
 
+export const GX8 = {
+  url: `${import.meta.env.BASE_URL}models/gx8.glb`,
+  /** J1 -> J2 and J2 -> quill axis (m), from the URDF */
+  a1: 0.4,
+  a2: 0.25,
+  /** quill tip above the base's bottom face when fully retracted */
+  tip: 0.299,
+  stroke: 0.2,
+}
+
+useGLTF.preload(GX8.url, false, true)
+
+/** suction cup on the end of the quill */
+export const SCARA_TOOL = 0.045
+
 export interface ScaraHandle {
+  /** tool tip in the parent (cell) frame, grip 0..1 */
   apply(x: number, y: number, z: number, grip: number): void
 }
 
 interface ScaraProps {
-  dims: ScaraDims
+  /** +1 / -1 elbow configuration */
+  elbow: 1 | -1
   position: V3
+  /** base yaw in the cell frame; 0 reaches along +X */
+  rotationY?: number
   ref?: Ref<ScaraHandle>
 }
 
-/** quill tip height at zero extension, relative to J1 height */
-export const SCARA_TIP_DROP = 0.235
+/** one link: the node's own (meshopt dequantisation) transform, inside the CAD -> joint frame transform */
+function CadLink({ node, m, x = 0 }: { node: THREE.Mesh; m: THREE.Material; x?: number }) {
+  return (
+    <group position={[-x, 0, 0]} rotation={[0, -HALF_PI, 0]} scale={0.001}>
+      <mesh
+        geometry={node.geometry}
+        material={m}
+        position={node.position}
+        quaternion={node.quaternion}
+        scale={node.scale}
+        castShadow
+        receiveShadow
+      />
+    </group>
+  )
+}
 
-export function Scara({ dims, position, ref }: ScaraProps) {
+export function Scara({ elbow, position, rotationY = 0, ref }: ScaraProps) {
+  const { nodes } = useGLTF(GX8.url, false, true) as unknown as { nodes: Record<string, THREE.Mesh> }
   const j1 = useRef<THREE.Group>(null!)
   const j2 = useRef<THREE.Group>(null!)
   const quill = useRef<THREE.Group>(null!)
   const sol = useMemo(() => ({ q1: 0, q2: 0 }), [])
-  const { H, a1, a2 } = dims
-  const geo = useMemo(
-    () => ({
-      l1: new RoundedBoxGeometry(a1 + 0.24, 0.14, 0.22, 3, 0.06),
-      l2: new RoundedBoxGeometry(a2 + 0.2, 0.12, 0.18, 3, 0.05),
-      col: new RoundedBoxGeometry(0.3, H - 0.06, 0.3, 3, 0.06),
-    }),
-    [a1, a2, H],
-  )
+  const dims = useMemo<ScaraDims>(() => ({ a1: GX8.a1, a2: GX8.a2, elbow }), [elbow])
 
   useImperativeHandle(
     ref,
     () => ({
       apply(x, y, z) {
-        solveScara(dims, x - position[0], z - position[2], sol)
+        // target into the robot's own frame
+        const dx = x - position[0]
+        const dz = z - position[2]
+        const c = Math.cos(rotationY)
+        const s = Math.sin(rotationY)
+        solveScara(dims, c * dx - s * dz, s * dx + c * dz, sol)
         j1.current.rotation.y = sol.q1
         j2.current.rotation.y = sol.q2
-        const ext = clamp(H - SCARA_TIP_DROP + position[1] - y, 0, 0.42)
-        quill.current.position.y = -ext
+        quill.current.position.y = -clamp(position[1] + GX8.tip - SCARA_TOOL - y, 0, GX8.stroke)
       },
     }),
-    [dims, position, sol, H],
+    [dims, position, rotationY, sol],
   )
 
   return (
-    <group position={position}>
-      <Bx s={[0.42, 0.05, 0.42]} p={[0, 0.025, 0]} m={M.graphite} />
-      <mesh geometry={geo.col} material={M.paint} position={[0, (H - 0.06) / 2 + 0.03, 0]} castShadow receiveShadow />
-      <Bx s={[0.31, 0.04, 0.31]} p={[0, H - 0.1, 0]} m={M.signal} />
-      <group ref={j1} position={[0, H, 0]}>
-        <Cy rad={0.13} h={0.16} p={[0, 0.02, 0]} m={M.graphite} />
-        <mesh geometry={geo.l1} material={M.paint} position={[a1 / 2, 0.08, 0]} castShadow receiveShadow />
-        <group ref={j2} position={[a1, 0.15, 0]}>
-          <Cy rad={0.105} h={0.1} p={[0, 0.02, 0]} m={M.graphite} />
-          <mesh geometry={geo.l2} material={M.paint} position={[a2 / 2, 0.08, 0]} castShadow receiveShadow />
-          <Cy rad={0.09} h={0.26} p={[a2, 0.1, 0]} m={M.paint} />
-          <Cy rad={0.092} h={0.03} p={[a2, 0.235, 0]} m={M.graphite} />
-          <group ref={quill} position={[a2, 0, 0]}>
-            <Cy rad={0.022} h={0.86} p={[0, 0.06, 0]} m={M.steel} />
-            <Cy rad={0.034} h={0.03} p={[0, -0.36, 0]} m={M.graphite} />
-            <Cy rad={0.03} h={0.024} p={[0, -0.373, 0]} m={M.rubber} lo />
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <CadLink node={nodes.base} m={M.paint} />
+      <group ref={j1}>
+        <CadLink node={nodes.arm1} m={M.paint} />
+        <group ref={j2} position={[GX8.a1, 0, 0]}>
+          <CadLink node={nodes.arm2} m={M.paint} x={GX8.a1} />
+          <group ref={quill} position={[GX8.a2, 0, 0]}>
+            <CadLink node={nodes.quill} m={M.steel} x={GX8.a1 + GX8.a2} />
+            <Cy rad={0.02} h={0.03} p={[0, GX8.tip - 0.015, 0]} m={M.graphite} />
+            <Cy rad={0.026} h={0.015} p={[0, GX8.tip - 0.0375, 0]} m={M.rubber} lo />
           </group>
         </group>
       </group>

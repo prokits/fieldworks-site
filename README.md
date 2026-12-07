@@ -35,17 +35,20 @@ perspective), the way Glide's hero shows its building.
 - `Yard.tsx` — outside the walls: the Fieldworks site office (stacked containers + stair) and the deployment
   truck backed onto the dock.
 - `FactoryScene.tsx` — canvas, lights, camera rig (eases between an overview and a slice per cell, framed for
-  any aspect ratio; narrow screens crop into the middle), labels that hide behind the floating prompt, post
-  FX (AO, depth of field that follows the subject, bloom).
+  any aspect ratio; narrow screens crop into the middle), post FX (AO, depth of field that follows the
+  subject, bloom).
 - `RobotArm.tsx` — real-CAD arms (ABB IRB 6700 palletizer, IRB 2600 machine tender) on their URDF joint chains,
-  driven by a spherical-wrist IK so the grippers actually reach the parts; plus the procedural SCARA.
+  driven by a spherical-wrist IK so the grippers actually reach the parts; plus the Epson GX8 SCARA (2-link IK
+  and quill stroke from its URDF).
 - `livery.ts` — Fieldworks paint for the arms (signal orange on graphite; `?livery=white` to compare).
-- `cells/*` — the four cells: palletizing (fed by a case packer), CNC machine tending, vision pick, and AMR
-  intralogistics running the front aisle.
+- `cells/*` — the four cells: palletizing (fed by a case packer), CNC machine tending, vision pick, and
+  intralogistics (the front aisle and the racking bay).
 - `sim.ts` — shared clock. Everything on the floor is a pure function of `sim.t`, and the hero
   telemetry reads the same numbers, so the counters tick in step with the robots.
 - `kit.tsx` — palette, shared materials/geometry, generated textures, and `<Static>`, which bakes fixed props
-  (shell, fences, racking, conveyors, standing people…) into one mesh per material.
+  (shell, fences, racking, conveyors…) into one mesh per material.
+- `models.tsx` — the low-poly prop models (plants, furniture, pallets, cartons, crates, truck, containers…) from
+  `public/models/props.glb`, stood on the floor, sized to what each spot needs and recoloured to the palette.
 
 The WebGL loop pauses when the hero scrolls out of view. On slow devices it first lowers the pixel ratio,
 then drops post-processing.
@@ -57,6 +60,17 @@ then drops post-processing.
 `scripts/stl-to-glb.mjs`. Keep `NOTICE.txt` and `LICENSE-Apache-2.0.txt` next to them when you deploy. Each
 mesh stays in its URDF link frame, so swapping in another ROS-Industrial arm means converting its links and
 adding its joint origins to `RobotArm.tsx`.
+
+`gx8.glb` is the Epson GX8-C652S from Epson's ROS 2 package (github.com/Epson-Robots/epson-robot-ros2,
+Apache-2.0), built the same way:
+`node scripts/stl-to-glb.mjs public/models/gx8.glb 0.3 base=…/base.stl arm1=…/j1.stl arm2=…/j2.stl quill=…/j4.stl`.
+Epson's link meshes all share one CAD frame (millimetres, Y up) instead of URDF link frames; `Scara` in
+`RobotArm.tsx` maps them onto its joints.
+
+`props.glb` packs the low-poly props (poly.pizza, Kenney, OpenGameArt; several are CC-BY, credited in
+`NOTICE.txt`) with `node scripts/pack-props.mjs public/models/props.glb key=model.glb …`, one root node per key.
+`models.tsx` finds each prop by that key and maps its material names onto the scene palette (`SKIN`), so
+swapping a model means re-packing it under the same key and updating its skin.
 
 Handy URL params for reviewing the scene:
 

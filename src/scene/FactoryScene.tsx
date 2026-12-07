@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
-import { Bloom, DepthOfField, EffectComposer, N8AO } from '@react-three/postprocessing'
+import { Bloom, DepthOfField, EffectComposer, N8AO, SMAA } from '@react-three/postprocessing'
 import type { DepthOfFieldEffect } from 'postprocessing'
 import * as THREE from 'three'
 import { COL } from './kit'
@@ -13,7 +13,7 @@ import { Palletizing } from './cells/Palletizing'
 import { MachineTending } from './cells/MachineTending'
 import { VisionPick } from './cells/VisionPick'
 import { Logistics } from './cells/Logistics'
-import { CELLS, sim, type CellId } from './sim'
+import { sim, type CellId } from './sim'
 
 /* ------------------------------------------------------------------ */
 /* framing                                                              */
@@ -46,13 +46,6 @@ const SHOTS: Record<CellId, Shot> = {
   tending: { box: slice(-9.6, 3.2), az: 0.06, el: 0.13, pad: 1.0, sway: 0.05 },
   vision: { box: slice(-1.8, 11.0), az: -0.04, el: 0.14, pad: 1.0, sway: 0.05 },
   logistics: { box: slice(4.6, 17.4), az: -0.1, el: 0.13, pad: 1.0, sway: 0.05 },
-}
-
-const TAG_POS: Record<CellId, [number, number, number]> = {
-  palletizing: [CELL_POS.palletizing[0], 4.3, CELL_POS.palletizing[2]],
-  tending: [CELL_POS.tending[0], 3.1, CELL_POS.tending[2]],
-  vision: [CELL_POS.vision[0], 2.35, CELL_POS.vision[2]],
-  logistics: [CELL_POS.logistics[0], 3.55, -2.2],
 }
 
 /** vertical framing offset in NDC (positive lifts the subject); the shots are framed directly */
@@ -184,44 +177,6 @@ function SimClock({ paused }: { paused: boolean }) {
   return null
 }
 
-/** Projects each cell's anchor to screen space and moves the DOM labels (no nested React roots). */
-function TagProjector({ els, avoid }: { els: RefObject<(HTMLButtonElement | null)[]>; avoid?: RefObject<HTMLElement | null> }) {
-  const { camera, size, gl } = useThree()
-  const v = useMemo(() => new THREE.Vector3(), [])
-  // the prompt card floats over the scene; labels hide behind it instead of colliding
-  const hole = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
-  useEffect(() => {
-    const measure = () => {
-      const el = avoid?.current
-      if (!el || getComputedStyle(el).position !== 'absolute') return void (hole.current = null)
-      const a = el.getBoundingClientRect()
-      const c = gl.domElement.getBoundingClientRect()
-      hole.current = { x0: a.left - c.left - 60, y0: a.top - c.top - 20, x1: a.right - c.left + 60, y1: a.bottom - c.top + 20 }
-    }
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(gl.domElement)
-    if (avoid?.current) ro.observe(avoid.current)
-    return () => ro.disconnect()
-  }, [avoid, gl])
-  useFrame(() => {
-    const h = hole.current
-    CELLS.forEach((c, i) => {
-      const el = els.current[i]
-      if (!el) return
-      v.set(...TAG_POS[c.id]).project(camera)
-      const x = (v.x * 0.5 + 0.5) * size.width
-      const y = (-v.y * 0.5 + 0.5) * size.height
-      const covered = !!h && x > h.x0 && x < h.x1 && y > h.y0 && y < h.y1
-      const visible = v.z < 1 && !covered && x > 60 && x < size.width - 60 && y > size.height * 0.08 && y < size.height * 0.8
-      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`
-      el.style.opacity = visible ? '1' : '0'
-      el.style.pointerEvents = visible ? 'auto' : 'none'
-    })
-  })
-  return null
-}
-
 function Lights() {
   const light = useRef<THREE.DirectionalLight>(null!)
   useEffect(() => {
@@ -238,7 +193,7 @@ function Lights() {
         intensity={3.0}
         color="#fff3e4"
         castShadow
-        shadow-mapSize={[4096, 4096]}
+        shadow-mapSize={params?.get('smap') ? [+params.get('smap')!, +params.get('smap')!] : [4096, 4096]}
         shadow-camera-left={-27}
         shadow-camera-right={27}
         shadow-camera-top={14}
@@ -262,10 +217,7 @@ function Lights() {
 
 export interface FactorySceneProps {
   focus: CellId | null
-  onSelect: (id: CellId) => void
   active: boolean
-  /** DOM element floating over the canvas that cell labels should not collide with */
-  avoid?: RefObject<HTMLElement | null>
 }
 
 // `?t=<seconds>&pause=1` pins the simulation — handy for reviewing a specific moment.
@@ -274,97 +226,80 @@ const pinnedT = params?.get('t')
 if (pinnedT && !Number.isNaN(+pinnedT)) sim.t = +pinnedT
 const pausedSim = params?.get('pause') === '1'
 
-export default function FactoryScene({ focus, onSelect, active, avoid }: FactorySceneProps) {
+export default function FactoryScene({ focus, active }: FactorySceneProps) {
   const reduced = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   // 2: full quality · 1: lower pixel ratio · 0: no post-processing
-  const [level, setLevel] = useState(2)
+  const [level, setLevel] = useState(params?.get('fx')?.includes('nopost') ? 0 : 2)
   const hq = level > 0
   const [ready, setReady] = useState(false)
-  const tagEls = useRef<(HTMLButtonElement | null)[]>([])
   const lens = useMemo<Lens>(() => ({ target: new THREE.Vector3(), distance: 40 }), [])
   const dof = useRef<DepthOfFieldEffect | null>(null)
-  const dpr = useMemo(() => Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, level === 2 ? 1.75 : 1.25), [level])
+  const dpr = useMemo(() => Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, params?.get('dpr') ? +params.get('dpr')! : level === 2 ? 1.75 : 1.25), [level])
 
   return (
-    <>
-      <Canvas
-        className={`factory-canvas${ready ? ' is-ready' : ''}`}
-        shadows="percentage"
-        dpr={dpr}
-        frameloop={active ? 'always' : 'never'}
-        camera={{ fov: 18, near: 1, far: 300, position: [0, 14, 80] }}
-        gl={{
-          antialias: false,
-          powerPreference: 'high-performance',
-          stencil: false,
-        }}
-        onCreated={({ gl }) => {
-          gl.toneMapping = THREE.NoToneMapping
-        }}
-      >
-        <color attach="background" args={[COL.paper]} />
-        <PerformanceMonitor
-          bounds={() => [32, 1000]}
-          flipflops={4}
-          onDecline={() => setLevel((l) => Math.max(0, l - 1))}
-          onFallback={() => setLevel(0)}
+    <Canvas
+      className={`factory-canvas${ready ? ' is-ready' : ''}`}
+      shadows={params?.get('fx')?.includes('noshadow') ? false : "percentage"}
+      dpr={dpr}
+      frameloop={active ? 'always' : 'never'}
+      camera={{ fov: 18, near: 5, far: 300, position: [0, 14, 80] }}
+      gl={{
+        antialias: false,
+        powerPreference: 'high-performance',
+        stencil: false,
+      }}
+      onCreated={(state) => {
+        const { gl } = state
+        ;(window as any).__fw = state
+        gl.toneMapping = THREE.NoToneMapping
+      }}
+    >
+      <color attach="background" args={[COL.paper]} />
+      <PerformanceMonitor
+        bounds={() => (params?.get('fx') ? [0, 1e9] : [32, 1000])}
+        flipflops={4}
+        onDecline={() => setLevel((l) => Math.max(0, l - 1))}
+        onFallback={() => setLevel(0)}
+      />
+      {/* everything waits for the arm meshes, so the floor fades in complete */}
+      <Suspense fallback={null}>
+        <Ready onReady={() => setReady(true)} />
+        <SimClock paused={pausedSim} />
+        <CameraRig focus={focus} reduced={reduced} lens={lens} />
+        <Lights />
+
+        <Building />
+        <Crane />
+        <Upstairs />
+        <Yard />
+        <Palletizing position={CELL_POS.palletizing} />
+        <MachineTending position={CELL_POS.tending} />
+        <VisionPick position={CELL_POS.vision} />
+        <Logistics />
+
+        <ContactShadows
+          position={[0, -0.81, -1.4]}
+          scale={[56, 16]}
+          blur={2.8}
+          opacity={0.38}
+          far={6}
+          frames={1}
+          resolution={512}
+          color="#4d443a"
         />
-        {/* everything waits for the arm meshes, so the floor fades in complete */}
-        <Suspense fallback={null}>
-          <Ready onReady={() => setReady(true)} />
-          <SimClock paused={pausedSim} />
-          <CameraRig focus={focus} reduced={reduced} lens={lens} />
-          <Lights />
 
-          <Building />
-          <Crane />
-          <Upstairs />
-          <Yard />
-          <Palletizing position={CELL_POS.palletizing} />
-          <MachineTending position={CELL_POS.tending} />
-          <VisionPick position={CELL_POS.vision} />
-          <Logistics />
-          <TagProjector els={tagEls} avoid={avoid} />
-
-          <ContactShadows
-            position={[0, -0.81, -1.4]}
-            scale={[56, 16]}
-            blur={2.8}
-            opacity={0.38}
-            far={6}
-            frames={1}
-            resolution={512}
-            color="#4d443a"
-          />
-
-          {hq && <FocusPuller lens={lens} dof={dof} />}
-          {hq ? (
-            <EffectComposer multisampling={4} enableNormalPass={false}>
-              <N8AO halfRes aoRadius={1.1} distanceFalloff={0.8} intensity={3.4} quality="medium" color="#1d1915" />
-              <DepthOfField ref={dof} target={[0, 0, 0]} focusRange={8} bokehScale={2.4} resolutionScale={0.75} />
-              <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.55} />
-            </EffectComposer>
-          ) : (
-            <></>
-          )}
-        </Suspense>
-      </Canvas>
-      <div className="cell-tags">
-        {CELLS.map((c, i) => (
-          <button
-            key={c.id}
-            ref={(el) => void (tagEls.current[i] = el)}
-            type="button"
-            className={`cell-tag${focus === c.id ? ' is-active' : ''}`}
-            onClick={() => onSelect(c.id)}
-            aria-label={`Focus the ${c.label} cell`}
-            style={{ opacity: 0 }}
-          >
-            <span className="cell-tag__n">{c.n}</span>
-            <span className="cell-tag__label">{c.label}</span>
-          </button>
-        ))}
-      </div>
-    </>
+        {hq && <FocusPuller lens={lens} dof={dof} />}
+        {hq ? (
+          <EffectComposer multisampling={params?.get('ms') ? +params.get('ms')! : 4} enableNormalPass={false}>
+            {!params?.get('fx')?.includes('noao') && <N8AO halfRes aoRadius={1.1} distanceFalloff={0.8} intensity={3.4} quality={(params?.get('aoq') as 'medium') ?? 'medium'} color="#1d1915" />}
+            {!params?.get('fx')?.includes('nodof') && <DepthOfField ref={dof} target={[0, 0, 0]} focusRange={8} bokehScale={2.4} resolutionScale={params?.get('dofres') ? +params.get('dofres')! : 0.75} />}
+            {!params?.get('fx')?.includes('nobloom') && <Bloom levels={params?.get('blv') ? +params.get('blv')! : undefined} mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.55} />}
+              {params?.get('smaa') ? <SMAA /> : <></>}
+          </EffectComposer>
+        ) : (
+          <></>
+        )}
+      </Suspense>
+    </Canvas>
   )
 }

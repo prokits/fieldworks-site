@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
@@ -76,13 +75,6 @@ export const M = {
   toteSignal: std('#E8541E', 0.55),
   jar: std('#F6F5F1', 0.3),
   jarCap: std(COL.signal, 0.35),
-  pants: std('#2F3542', 0.85),
-  sleeve: std('#3A3F4A', 0.8),
-  vest: std('#FF6A2B', 0.62),
-  reflective: std('#EDEDED', 0.25, 0.2),
-  helmet: std('#F7F6F2', 0.3),
-  helmetHazard: std(COL.hazard, 0.38),
-  skin: [std('#C89A7A', 0.6), std('#8D5F43', 0.6), std('#E2BC9C', 0.6), std('#A8765A', 0.6)],
   glowSignal: glow(COL.signal, 4),
   glowWhite: glow('#FFF4E2', 2.2),
   glowGreen: glow('#41D37E', 3),
@@ -99,7 +91,6 @@ export const M = {
   solar: new THREE.MeshPhysicalMaterial({ color: '#1E2733', roughness: 0.22, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 }),
   whiteboard: std('#F8F7F3', 0.28),
   red: std('#C9382C', 0.45),
-  cone: std('#FF6A2B', 0.62),
 }
 
 /* ------------------------------ geometry ------------------------------ */
@@ -108,12 +99,7 @@ export const G = {
   box: new THREE.BoxGeometry(1, 1, 1),
   cyl: new THREE.CylinderGeometry(1, 1, 1, 32),
   cyl12: new THREE.CylinderGeometry(1, 1, 1, 12),
-  sphere: new THREE.SphereGeometry(1, 28, 18),
-  hemi: new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2),
   plane: new THREE.PlaneGeometry(1, 1),
-  capsule: new THREE.CapsuleGeometry(1, 1, 6, 14),
-  cone: new THREE.ConeGeometry(1, 1, 24),
-  carton: new RoundedBoxGeometry(0.38, 0.26, 0.3, 2, 0.014),
   billet: new THREE.CylinderGeometry(0.055, 0.055, 0.13, 24),
   jar: new THREE.CylinderGeometry(0.062, 0.062, 0.13, 22),
   jarCap: new THREE.CylinderGeometry(0.052, 0.052, 0.035, 22),
@@ -273,6 +259,22 @@ export const floorNumber = (txt: string) => {
   return t
 }
 
+/**
+ * Paint on another surface: floor markings, labels, signs. Decals draw after the opaque pass and never
+ * write depth. A decal that writes depth leaves a hairline ledge in the depth buffer (worse with
+ * polygonOffset, which shifts the written depth), and N8AO reads that ledge as a crease and speckles it
+ * with dark noise that looks like z-fighting. The offset only has to win the depth test now.
+ */
+export const decal = (p: THREE.MeshStandardMaterialParameters) =>
+  new THREE.MeshStandardMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    ...p,
+  })
+
 export const MX = {
   floor: new THREE.MeshStandardMaterial({ map: TX.floor, roughness: 0.82 }),
   cladding: (() => {
@@ -287,8 +289,8 @@ export const MX = {
     t.needsUpdate = true
     return new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, metalness: 0.05 })
   })(),
-  hatch: new THREE.MeshStandardMaterial({ map: TX.hatch, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }),
-  label: new THREE.MeshStandardMaterial({ map: TX.label, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }),
+  hatch: decal({ map: TX.hatch, roughness: 0.6 }),
+  label: decal({ map: TX.label, roughness: 0.5 }),
   screen: new THREE.MeshStandardMaterial({
     color: '#000',
     emissive: '#ffffff',
@@ -296,8 +298,8 @@ export const MX = {
     emissiveIntensity: 1.15,
     roughness: 0.2,
   }),
-  lineYellow: new THREE.MeshStandardMaterial({ color: COL.hazard, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1 }),
-  lineWhite: new THREE.MeshStandardMaterial({ color: '#FBFAF7', roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1 }),
+  lineYellow: decal({ color: COL.hazard, roughness: 0.6 }),
+  lineWhite: decal({ color: '#FBFAF7', roughness: 0.6 }),
 }
 
 /* ------------------------------ primitives ------------------------------ */

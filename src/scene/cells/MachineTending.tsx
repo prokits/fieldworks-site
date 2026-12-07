@@ -1,10 +1,10 @@
 import { useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { Bx, Cy, FloorQuad, FloorRect, G, M, MX, Static, floorNumber, type V3 } from '../kit'
+import { Bx, Cy, FloorQuad, FloorRect, G, M, MX, Static, decal, floorNumber, type V3 } from '../kit'
 import { IndustrialArm, IRB2600, type ArmHandle } from '../RobotArm'
 import { LIVERY } from '../livery'
-import { Fence, Person, StackLight, Table, Tote } from '../props'
+import { Fence, StackLight, Table, Tote } from '../props'
 import { newPose, samplePath, smooth01, up, type Waypoint } from '../kinematics'
 import { TEND, sim } from '../sim'
 
@@ -81,12 +81,9 @@ export function MachineTending({ position }: { position: V3 }) {
   )
   const num = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
+      decal({
         map: floorNumber('02'),
-        transparent: true,
         roughness: 0.7,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
       }),
     [],
   )
@@ -180,9 +177,6 @@ export function MachineTending({ position }: { position: V3 }) {
 
       <Vmc door={door} spindle={spindle} tool={tool} glow={glowMat} />
       <StackLight position={[0.95, 2.15, -1.75]} mode={(tt) => (doorOpen(tt % T) > 0.05 ? 'wait' : 'run')} />
-      <Static>
-        <Person position={[1.9, 0, -1.55]} rotationY={-Math.PI / 2} skin={1} hat="hazard" />
-      </Static>
       <Fence pts={fence} />
     </group>
   )

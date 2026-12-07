@@ -303,65 +303,6 @@
   }
 }
 
-/* floating labels projected from the 3D scene */
-.cell-tags {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  overflow: hidden;
-}
-.cell-tag {
-  position: absolute;
-  left: 0;
-  top: 0;
-  will-change: transform, opacity;
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 10px 4px 4px;
-  border-radius: 999px;
-  background: rgba(250, 249, 246, 0.88);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(19, 19, 19, 0.08);
-  box-shadow: 0 6px 18px -8px rgba(30, 24, 16, 0.35);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 560;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  white-space: nowrap;
-  transition:
-    background 0.3s var(--ease),
-    color 0.3s var(--ease),
-    opacity 0.4s var(--ease);
-}
-.cell-tag:hover {
-  background: #fff;
-}
-.cell-tag__n {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--paper);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 500;
-}
-.cell-tag.is-active {
-  background: var(--ink);
-  color: var(--paper);
-}
-.cell-tag.is-active .cell-tag__n {
-  background: var(--signal);
-  color: #fff;
-}
-
 /* Foreman telemetry panel peeking out of the hero */
 .hero__panel-wrap {
   position: relative;
@@ -547,9 +488,6 @@
   .factory-canvas {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 84%, transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 84%, transparent 100%);
-  }
-  .cell-tags {
-    display: none;
   }
   .pill-link__long {
     display: none;

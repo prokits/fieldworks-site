@@ -20,7 +20,6 @@ export const wrapAngle = (a: number) => {
 /* ------------------------------------------------------------------ */
 
 export interface ScaraDims {
-  H: number
   a1: number
   a2: number
   /** +1 / -1 elbow configuration */

@@ -3,6 +3,7 @@ Robot arm meshes in this folder
 
 irb6700.glb  ABB IRB 6700-200/2.60 visual meshes
 irb2600.glb  ABB IRB 2600-12/1.85 visual meshes
+gx8.glb      Epson GX8-C652S SCARA visual meshes
 
 Source: ROS-Industrial ABB support packages
         https://github.com/ros-industrial/abb  (abb_irb6700_support, abb_irb2600_support)
@@ -13,4 +14,37 @@ original triangles), given creased vertex normals, packed one robot per glTF bin
 compressed with EXT_meshopt_compression. The IRB 2600 link_6 (flange) mesh was dropped and is
 modelled procedurally instead. Colours are applied at runtime and are not part of the source.
 
-ABB and IRB are trademarks of ABB. Fieldworks Engineering is not affiliated with or endorsed by ABB.
+gx8.glb source: Epson Robots ROS 2 package
+        https://github.com/Epson-Robots/epson-robot-ros2  (epson_robot_description/models/GX8-C652S)
+License: Apache License 2.0 (see LICENSE-Apache-2.0.txt).
+Changes made for this site: the base, arm 1, arm 2 and quill STL meshes were decimated (~30% of the
+original triangles), given creased vertex normals, packed into one glTF binary and compressed with
+EXT_meshopt_compression. The suction cup is modelled procedurally.
+
+ABB and IRB are trademarks of ABB. Epson is a trademark of Seiko Epson Corporation.
+Fieldworks Engineering is not affiliated with or endorsed by ABB or Epson.
+
+
+Prop models (props.glb)
+=======================
+
+props.glb packs the low-poly props below (scripts/pack-props.mjs). Each is used unmodified apart from
+compression; the site recolours them at runtime to its own palette.
+
+plantTall     "Flower Pot" by Zsky, https://poly.pizza/m/Kgt363WkKd (CC-BY 3.0)
+plantBush     "Houseplant" by Quaternius, https://poly.pizza/m/bfLOqIV5uP (CC0)
+plantSnake    "Houseplant" by Quaternius, https://poly.pizza/m/VtJh4Irl4w (CC0)
+monitor       "Monitor" by Zsky, https://poly.pizza/m/Qyw8JFtZF0 (CC-BY 3.0)
+laptop        "Laptop" by J-Toastie, https://poly.pizza/m/UGOWjMUC5U (CC-BY 3.0)
+locker        "Locker" by J-Toastie, https://poly.pizza/m/aGmZ4jQD2y (CC-BY 3.0)
+desk          "Computer Desk" by Zsky, https://poly.pizza/m/OhXey2fljr (CC-BY 3.0)
+pallet        "Pallet" by Quaternius, https://poly.pizza/m/cUAsYHDqfD (CC0)
+carton        "Cardboard Boxes" by Quaternius, https://poly.pizza/m/bs6ikOeTrR (CC0)
+crate         "Crate 1" by CircuitZ, https://poly.pizza/m/uJVMXFRdqJ (CC0)
+cone          "construction-cone" from City Kit (Roads) by Kenney, https://kenney.nl (CC0)
+truck         "Cargo Truck" by J-Toastie, https://poly.pizza/m/Fy3WI3uXNQ (CC-BY 3.0)
+container     "Shipping Container" by Clint Chilcott, https://poly.pizza/m/dlBoC4Wkzp2 (CC-BY 3.0)
+extinguisher  "Fire Extinguisher" by Jarlan Perez, https://poly.pizza/m/71rR7PaeXNN (CC-BY 3.0)
+tote          "Plastic Container", https://opengameart.org/content/plastic-container (CC-BY 3.0), converted from OBJ
+planter       "planter" from City Kit (Suburban) by Kenney, https://kenney.nl (CC0)
+tree          "tree-large" from City Kit (Suburban) by Kenney, https://kenney.nl (CC0)

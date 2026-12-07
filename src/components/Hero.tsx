@@ -23,7 +23,6 @@ export function Hero({ onTask }: { onTask: (text: string) => void }) {
   const [auto, setAuto] = useState(view.auto)
   const [inView, setInView] = useState(true)
   const stage = useRef<HTMLDivElement>(null)
-  const float = useRef<HTMLDivElement>(null)
 
   // pause the WebGL loop when the hero is off-screen
   useEffect(() => {
@@ -102,12 +101,11 @@ export function Hero({ onTask }: { onTask: (text: string) => void }) {
       <div className="hero__stage" ref={stage}>
         <div className="hero__canvas">
           <Suspense fallback={null}>
-            <FactoryScene focus={focus} onSelect={select} active={inView} avoid={float} />
+            <FactoryScene focus={focus} active={inView} />
           </Suspense>
         </div>
         <motion.div
           className="hero__float"
-          ref={float}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}

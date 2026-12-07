@@ -5,6 +5,7 @@ import { Bx, Cy, G, M, MX, Static, TX } from './kit'
 import { B } from './layout'
 import { sim } from './sim'
 import { smooth01 } from './kinematics'
+import { Model, SKIN } from './models'
 
 /*
  * The plant in section. The front wall is cut away at z = B.zf and every cut
@@ -450,9 +451,9 @@ function WallDressing() {
         <Bx s={[0.01, 1.85, 0.02]} p={[0, 0.975, 0.205]} m={M.graphite} cast={false} />
         <Bx s={[0.12, 0.12, 0.02]} p={[0.24, 1.55, 0.205]} m={M.signal} cast={false} />
       </group>
-      <group position={[-0.65, 0, B.zb + 0.1]}>
-        <Cy rad={0.08} h={0.5} p={[0, 0.65, 0]} m={M.red} />
-        <Bx s={[0.3, 0.3, 0.01]} p={[0, 1.2, -0.05]} m={M.red} cast={false} />
+      <group position={[-0.65, 0, B.zb + 0.12]}>
+        <Model k="extinguisher" height={0.6} skin={SKIN.extinguisher} position={[0, 0.4, 0]} rotationY={Math.PI / 2} />
+        <Bx s={[0.3, 0.3, 0.01]} p={[0, 1.2, -0.07]} m={M.red} cast={false} />
       </group>
     </group>
   )
@@ -462,7 +463,7 @@ export function Building() {
   return (
     <Static>
       {/* base slab, floating like a model on a sheet of paper */}
-      <Bx s={[49, 0.8, 9.6]} p={[0, -0.4, -1.4]} m={M.slabSide} />
+      <Bx s={[49, 0.78, 9.6]} p={[0, -0.41, -1.4]} m={M.slabSide} />
       <Bx s={[49.04, 0.04, 9.64]} p={[0, -0.02, -1.4]} m={M.concrete} />
       <mesh
         geometry={G.plane}

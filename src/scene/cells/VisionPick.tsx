@@ -1,22 +1,24 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { Bx, Cy, FloorQuad, FloorRect, G, M, Static, floorNumber, type V3 } from '../kit'
-import { Scara, type ScaraHandle } from '../RobotArm'
-import { Conveyor, Person, Tote } from '../props'
-import { clamp, easeInOutCubic, easeInOutSine, lerp, newPose, wrapAngle, type Pose, type ScaraDims } from '../kinematics'
+import { Bx, Cy, FloorQuad, FloorRect, G, M, Static, decal, floorNumber, type V3 } from '../kit'
+import { GX8, SCARA_TOOL, Scara, type ScaraHandle } from '../RobotArm'
+import { Conveyor, Tote } from '../props'
+import { clamp, easeInOutCubic, easeInOutSine, lerp, newPose, wrapAngle, type Pose } from '../kinematics'
 import { VIS, sim } from '../sim'
 
 /*
  * Cell 03 — inline vision inspection + SCARA pick.
  * Jars stream past a line-scan camera; anything missing a cap is flagged and
- * rides on into the reject bin. Two SCARAs track and pick the good ones.
+ * rides on into the reject bin. Two Epson GX8 SCARAs on pedestals beside the
+ * belt track and pick the good ones.
  */
 
 const CONV_Y = 0.85
 const JAR_H = 0.165
-const H = 1.45
-const HOVER_Y = H - 0.235
+/** pedestal top: the GX8's 200 mm quill stroke spans hover down to the jar tops */
+const PED = 0.94
+const HOVER_Y = PED + GX8.tip - SCARA_TOOL - 0.02
 const PICK_Y = CONV_Y + JAR_H
 const DROP_Y = 1.12
 const POOL = 16
@@ -25,12 +27,13 @@ const END_X = 3.55
 interface Bot {
   x: number
   z: number
-  dims: ScaraDims
+  elbow: 1 | -1
   tote: V3
 }
+// 0.5 m back from the belt centreline and a tote beside each robot keeps every target inside the 0.65 m reach
 const BOTS: Bot[] = [
-  { x: -0.2, z: -0.85, dims: { H, a1: 0.5, a2: 0.45, elbow: -1 }, tote: [-0.82, DROP_Y, -1.35] },
-  { x: 1.5, z: -0.85, dims: { H, a1: 0.5, a2: 0.45, elbow: 1 }, tote: [2.12, DROP_Y, -1.35] },
+  { x: -0.2, z: -0.5, elbow: -1, tote: [-0.82, DROP_Y, -0.55] },
+  { x: 1.5, z: -0.5, elbow: 1, tote: [2.12, DROP_Y, -0.55] },
 ]
 
 const xItem = (n: number, t: number) => VIS.X0 + VIS.SPEED * (t - n * VIS.DT)
@@ -112,12 +115,9 @@ export function VisionPick({ position }: { position: V3 }) {
   )
   const num = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
+      decal({
         map: floorNumber('03'),
-        transparent: true,
         roughness: 0.7,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
       }),
     [],
   )
@@ -199,10 +199,9 @@ export function VisionPick({ position }: { position: V3 }) {
   return (
     <group position={position}>
       <Conveyor length={7.2} width={0.56} height={CONV_Y} position={[0, 0, 0]} speed={VIS.SPEED} />
+      {/* robots face the belt (+Z); their cable side faces the wall */}
       {BOTS.map((b, i) => (
-        <group key={i}>
-          <Scara ref={bots[i]} dims={b.dims} position={[b.x, 0, b.z]} />
-        </group>
+        <Scara key={i} ref={bots[i]} elbow={b.elbow} position={[b.x, PED, b.z]} rotationY={-Math.PI / 2} />
       ))}
 
       {Array.from({ length: POOL }, (_, i) => (
@@ -226,16 +225,16 @@ export function VisionPick({ position }: { position: V3 }) {
       </group>
 
       <Static>
-        <Person position={[-2.75, 0, 1.05]} rotationY={Math.PI} skin={2} tablet />
-      </Static>
-
-      <Static>
         <FloorRect x0={-3.85} z0={-1.75} x1={4.35} z1={0.6} />
         <FloorQuad x={-3.2} z={-1.15} w={0.75} d={0.75} m={num} y={0.005} />
         <Tote position={[3.95, 0, 0]} w={0.5} d={0.66} h={0.5} m={M.toteSignal} />
         <Bx s={[0.3, 0.02, 0.56]} p={[3.68, CONV_Y - 0.06, 0]} r={[0, 0, -0.5]} m={M.steel} />
         {BOTS.map((b, i) => (
           <group key={i}>
+            {/* pedestal under the robot (the GX8 base sits a little behind its J1 axis) */}
+            <Bx s={[0.5, 0.03, 0.5]} p={[b.x, 0.015, b.z - 0.04]} m={M.steelDark} />
+            <Bx s={[0.3, PED - 0.06, 0.36]} p={[b.x, 0.03 + (PED - 0.06) / 2, b.z - 0.04]} m={M.graphite} />
+            <Bx s={[0.34, 0.03, 0.4]} p={[b.x, PED - 0.015, b.z - 0.04]} m={M.steelDark} />
             <Bx s={[0.7, 0.42, 0.5]} p={[b.tote[0], 0.21, b.tote[2]]} m={M.graphite} />
             <Tote position={[b.tote[0], 0.42, b.tote[2]]} w={0.6} d={0.42} h={0.3} m={M.tote} />
           </group>

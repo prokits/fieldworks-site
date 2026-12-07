@@ -2,11 +2,12 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { Bx, Cy, G, M, MX, Static, type V3 } from './kit'
+import { Bx, G, M, Static, decal, type V3 } from './kit'
 import { B } from './layout'
 import { IndustrialArm, IRB2600, type ArmHandle } from './RobotArm'
 import { LIVERY } from './livery'
-import { Crate, Person, Table } from './props'
+import { Crate, Table } from './props'
+import { Model, SKIN } from './models'
 import { newPose, samplePath, up, type Waypoint } from './kinematics'
 import { sim } from './sim'
 
@@ -152,8 +153,6 @@ function whiteboardTex() {
   return screenTex(c)
 }
 
-const monitorGeo = new RoundedBoxGeometry(0.62, 0.38, 0.04, 2, 0.012)
-
 /* ------------------------------ control room ------------------------------ */
 
 function ControlRoom() {
@@ -167,7 +166,7 @@ function ControlRoom() {
   )
   const sign = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({ map: signTex(), transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }),
+      decal({ map: signTex(), roughness: 0.8 }),
     [],
   )
   const sw = 1.42
@@ -196,33 +195,22 @@ function ControlRoom() {
           <Bx s={[4.5, 0.85, 0.04]} p={[0, 0.5, 0.36]} m={M.graphite} />
           <Bx s={[0.05, 1.0, 0.72]} p={[-2.25, 0.5, 0]} m={M.graphite} />
           <Bx s={[0.05, 1.0, 0.72]} p={[2.25, 0.5, 0]} m={M.graphite} />
+          {/* monitors face the video wall */}
           {[-1.6, -0.55, 0.55, 1.6].map((x, i) => (
-            <group key={x} position={[x, 1.05, -0.18]} rotation={[0, (i - 1.5) * 0.12, 0]}>
-              <Bx s={[0.05, 0.26, 0.05]} p={[0, 0.13, 0.04]} m={M.graphite} />
-              <mesh geometry={monitorGeo} material={M.graphite} position={[0, 0.44, 0]} castShadow />
-            </group>
+            <Model key={x} k="monitor" height={0.48} skin={SKIN.monitor} position={[x, 1.045, -0.18]} rotationY={Math.PI + (i - 1.5) * 0.12} />
           ))}
         </group>
-        {/* plant + lounge corner */}
-        <group position={[0.75, Y, -3.85]}>
-          <Cy rad={0.22} h={0.45} p={[0, 0.225, 0]} m={M.paintShade} />
-          <mesh geometry={G.sphere} material={leaf} scale={[0.42, 0.55, 0.42]} position={[0, 0.85, 0]} castShadow />
-          <mesh geometry={G.sphere} material={leaf} scale={[0.3, 0.36, 0.3]} position={[0.18, 1.25, 0.08]} castShadow />
-        </group>
-        <group position={[6.2, Y, -3.9]}>
-          <Bx s={[0.9, 1.8, 0.45]} p={[0, 0.9, 0]} m={M.paintShade} />
-          <Bx s={[0.01, 1.7, 0.02]} p={[0, 0.9, 0.23]} m={M.graphite} cast={false} />
-        </group>
-        <Person position={[2.4, Y, -0.55]} rotationY={Math.PI} skin={3} />
-        <Person position={[4.5, Y, -0.6]} rotationY={Math.PI + 0.15} skin={1} hat="hazard" />
-        <Person position={[6.1, Y, 1.35]} rotationY={-0.35} skin={2} tablet />
-        <Person position={[1.3, Y, 1.0]} rotationY={0.55} skin={0} />
+        {/* plants in the corner by the glass wall */}
+        <Model k="plantTall" height={1.55} skin={SKIN.plantTall} position={[0.75, Y, -3.85]} rotationY={0.4} />
+        <Model k="plantSnake" height={0.85} skin={SKIN.plantHouse} position={[1.45, Y, -4.1]} />
+        {/* bank of lockers, doors to the room */}
+        {[5.9, 6.2, 6.5].map((x) => (
+          <Model key={x} k="locker" size={[0.45, 1.8, 0.3]} skin={SKIN.locker} position={[x, Y, -4.1]} rotationY={-Math.PI / 2} />
+        ))}
       </Static>
     </group>
   )
 }
-
-const leaf = new THREE.MeshStandardMaterial({ color: '#56704A', roughness: 0.9 })
 
 /* ------------------------------ integration lab ------------------------------ */
 
@@ -300,13 +288,7 @@ function Lab() {
         ))}
         {/* bench with a laptop, tool wall, whiteboard, crate */}
         <Table position={[8.45, Y, 0.95]} w={1.4} d={0.62} h={0.92} />
-        <group position={[8.3, Y + 0.93, 0.98]}>
-          <Bx s={[0.36, 0.02, 0.25]} m={M.graphite} />
-          <group position={[0, 0.01, -0.12]} rotation={[-0.28, 0, 0]}>
-            <Bx s={[0.36, 0.24, 0.012]} p={[0, 0.12, 0]} m={M.graphite} />
-            <mesh geometry={G.plane} material={MX.screen} position={[0, 0.12, 0.007]} scale={[0.33, 0.2, 1]} />
-          </group>
-        </group>
+        <Model k="laptop" height={0.24} skin={SKIN.laptop} position={[8.3, Y + 0.92, 0.98]} rotationY={-Math.PI / 2} />
         <Bx s={[0.5, 0.12, 0.34]} p={[8.95, Y + 0.98, 0.92]} m={M.tote} />
         <group position={[9.1, Y + 1.95, ZW + 0.03]}>
           <Bx s={[2.1, 1.15, 0.04]} m={M.graphite} />
@@ -325,9 +307,8 @@ function Lab() {
           ))}
         </group>
         <Bx s={[2.2, 0.9, 0.6]} p={[13.6, Y + 0.45, ZW + 0.32]} m={M.paintShade} />
-        <Crate position={[14.0, Y, 1.0]} rotationY={-0.12} open />
-        <Person position={[8.3, Y, 1.62]} rotationY={Math.PI} skin={2} />
-        <Person position={[13.3, Y, -0.2]} rotationY={-Math.PI / 2 - 0.4} skin={1} tablet />
+        <Crate position={[14.0, Y, 1.0]} rotationY={-0.12} />
+        <Model k="plantBush" height={0.9} skin={SKIN.plantHouse} position={[7.85, Y, -3.95]} />
       </Static>
       <group position={[10.25, Y, 0.35]}>
         <mesh geometry={G.box} material={curtain} scale={[0.012, 1.3, 0.012]} position={[-0.46, 0.72, 0.04]} />
