@@ -1,0 +1,74 @@
+# Fieldworks Engineering — website
+
+Marketing site for Fieldworks Engineering, a robotics systems integrator. Vite + React + TypeScript, with a
+live 3D factory floor in the hero built in react-three-fiber.
+
+```bash
+npm install
+npm run dev       # http://localhost:5173 (5174 if that port is taken)
+npm run build     # type-check + production build to dist/
+npm run preview   # serve dist/
+```
+
+## What's where
+
+| Path | What it is |
+| --- | --- |
+| `src/components/Hero.tsx` | Centred headline, the plant in section with the task prompt floating over it, cell tabs, Foreman telemetry panel |
+| `src/sections/Story.tsx` | Hardware marquee, 01 The gap, 02 Approach, 03 Applications, 04 Process |
+| `src/sections/Business.tsx` | 05 Foreman, 06 Pricing, 07 Cost curve, 08 Long game, Contact, Footer |
+| `src/site.ts` | Contact email + social links |
+| `src/styles/` | Design tokens (`global.css`) and section styles (`sections.css`) |
+| `src/scene/` | The 3D floor |
+
+### The 3D floor (`src/scene/`)
+
+The hero is a client plant seen **in section**: the front wall is cut away and every cut face is capped in
+ink, like an architectural section model, and the camera looks straight in (a near-elevation with a little
+perspective), the way Glide's hero shows its building.
+
+- `layout.ts` — the floor plan in one place: building dimensions and where each cell sits.
+- `Building.tsx` — the shell: a high bay with a sawtooth roof and an overhead crane on the left, two storeys on
+  the right, steel frame, glazing, rooftop plant and solar.
+- `Upstairs.tsx` — the Foreman control room (video wall, ops console) and the integration lab, where a white
+  IRB 2600 runs a demo cycle.
+- `Yard.tsx` — outside the walls: the Fieldworks site office (stacked containers + stair) and the deployment
+  truck backed onto the dock.
+- `FactoryScene.tsx` — canvas, lights, camera rig (eases between an overview and a slice per cell, framed for
+  any aspect ratio; narrow screens crop into the middle), labels that hide behind the floating prompt, post
+  FX (AO, depth of field that follows the subject, bloom).
+- `RobotArm.tsx` — real-CAD arms (ABB IRB 6700 palletizer, IRB 2600 machine tender) on their URDF joint chains,
+  driven by a spherical-wrist IK so the grippers actually reach the parts; plus the procedural SCARA.
+- `livery.ts` — Fieldworks paint for the arms (signal orange on graphite; `?livery=white` to compare).
+- `cells/*` — the four cells: palletizing (fed by a case packer), CNC machine tending, vision pick, and AMR
+  intralogistics running the front aisle.
+- `sim.ts` — shared clock. Everything on the floor is a pure function of `sim.t`, and the hero
+  telemetry reads the same numbers, so the counters tick in step with the robots.
+- `kit.tsx` — palette, shared materials/geometry, generated textures, and `<Static>`, which bakes fixed props
+  (shell, fences, racking, conveyors, standing people…) into one mesh per material.
+
+The WebGL loop pauses when the hero scrolls out of view. On slow devices it first lowers the pixel ratio,
+then drops post-processing.
+
+### Robot models (`public/models/`)
+
+`irb6700.glb` and `irb2600.glb` come from the ROS-Industrial ABB support packages
+(github.com/ros-industrial/abb, Apache-2.0): STL link meshes decimated and meshopt-compressed with
+`scripts/stl-to-glb.mjs`. Keep `NOTICE.txt` and `LICENSE-Apache-2.0.txt` next to them when you deploy. Each
+mesh stays in its URDF link frame, so swapping in another ROS-Industrial arm means converting its links and
+adding its joint origins to `RobotArm.tsx`.
+
+Handy URL params for reviewing the scene:
+
+- `?cell=palletizing|tending|vision|logistics|all` — open on a view and stop the auto tour
+- `?t=50&pause=1` — pin the simulation at a given second
+
+## Before launch — placeholders to replace
+
+- `src/site.ts` — `hello@fieldworks.example` and the LinkedIn URL.
+- **01 The gap** — the 74% / 0.3% figures came from a tweet citing Anthropic research. Confirm the
+  primary source and link it (`TODO(fieldworks)` in `Story.tsx`).
+- **07 Cost curve** — the "first cells → next target" numbers are illustrative (`TODO` in `Business.tsx`).
+- **05 Foreman console** — fleet rows, event log and the 1:12 / 94% / <4 min stats are mock data.
+- Application specs (e.g. "Up to 20 kg"), the "~10 weeks" timeline and plan details — adjust to what you actually offer.
+- The contact form only confirms locally — wire `Contact` in `Business.tsx` to your CRM/form endpoint.
