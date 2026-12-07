@@ -36,7 +36,11 @@ perspective), the way Glide's hero shows its building.
   truck backed onto the dock.
 - `FactoryScene.tsx` — canvas, lights, camera rig (eases between an overview and a slice per cell, framed for
   any aspect ratio; narrow screens crop into the middle), post FX (AO, depth of field that follows the
-  subject, bloom).
+  subject, bloom, then the drawing pass).
+- `look.ts` — the house look: one post pass that redraws the render as a section drawing. Paper → graphite
+  marker bands, ink outlines from the depth buffer, world-space pen hatching in the shadows, a 45° poché on
+  the slab, and signal orange as the only colour, kept on the cell in focus while the rest of the plant
+  ghosts back. `?look=dither`, `?look=model` and `?look=color` (the plain render) to compare.
 - `RobotArm.tsx` — real-CAD arms (ABB IRB 6700 palletizer, IRB 2600 machine tender) on their URDF joint chains,
   driven by a spherical-wrist IK so the grippers actually reach the parts; plus the Epson GX8 SCARA (2-link IK
   and quill stroke from its URDF).

@@ -14,6 +14,7 @@ import { MachineTending } from './cells/MachineTending'
 import { VisionPick } from './cells/VisionPick'
 import { Logistics } from './cells/Logistics'
 import { sim, type CellId } from './sim'
+import { LOOKS, LookEffect, type LookName } from './look'
 
 /* ------------------------------------------------------------------ */
 /* framing                                                              */
@@ -162,6 +163,42 @@ function FocusPuller({ lens, dof }: { lens: Lens; dof: RefObject<DepthOfFieldEff
   return null
 }
 
+/*
+ * The drawing's focus window, in world x. The cell in focus is drawn in full ink with its orange;
+ * the rest of the plant fades back to a ghosted context drawing. The overview keeps the whole
+ * building and ghosts only the yard outside the walls.
+ */
+const WINDOWS: Record<CellId, [number, number]> = {
+  palletizing: [-15.2, -6.6],
+  tending: [-6.6, 0],
+  vision: [0, 9],
+  logistics: [9, 17.5],
+}
+const OVERVIEW_WINDOW: [number, number] = [-15.4, 15.4]
+
+function Look({ name, focus }: { name: Exclude<LookName, 'color'>; focus: CellId | null }) {
+  const camera = useThree((s) => s.camera)
+  const dpr = useThree((s) => s.viewport.dpr)
+  const effect = useMemo(() => new LookEffect(), [])
+  const win = useRef<[number, number, number] | null>(null)
+  useEffect(() => effect.setLook(name), [effect, name])
+  useEffect(() => () => effect.dispose(), [effect])
+  effect.camera = camera
+  effect.uniforms.get('uPx')!.value = dpr
+  useFrame((_, dt) => {
+    const [x0, x1] = focus ? WINDOWS[focus] : OVERVIEW_WINDOW
+    const g = focus ? 1 : 0.55
+    if (!win.current) win.current = [x0, x1, g]
+    const w = win.current
+    const k = 1 - Math.exp(-Math.min(dt, 0.1) * 2.4)
+    w[0] += (x0 - w[0]) * k
+    w[1] += (x1 - w[1]) * k
+    w[2] += (g - w[2]) * k
+    effect.uniforms.get('uFocus')!.value.set(w[0], w[1], 0.9, w[2])
+  })
+  return <primitive object={effect} dispose={null} />
+}
+
 function Ready({ onReady }: { onReady: () => void }) {
   useEffect(() => {
     const id = requestAnimationFrame(() => onReady())
@@ -193,7 +230,7 @@ function Lights() {
         intensity={3.0}
         color="#fff3e4"
         castShadow
-        shadow-mapSize={params?.get('smap') ? [+params.get('smap')!, +params.get('smap')!] : [4096, 4096]}
+        shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-27}
         shadow-camera-right={27}
         shadow-camera-top={14}
@@ -225,21 +262,26 @@ const params = typeof window !== 'undefined' ? new URLSearchParams(window.locati
 const pinnedT = params?.get('t')
 if (pinnedT && !Number.isNaN(+pinnedT)) sim.t = +pinnedT
 const pausedSim = params?.get('pause') === '1'
+// `?look=ink|dither|model|color` compares the drawing styles; `color` is the plain render.
+const lookParam = params?.get('look') as LookName | null
+const look: LookName = lookParam && (lookParam === 'color' || lookParam in LOOKS) ? lookParam : 'ink'
 
 export default function FactoryScene({ focus, active }: FactorySceneProps) {
   const reduced = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  // 2: full quality · 1: lower pixel ratio · 0: no post-processing
-  const [level, setLevel] = useState(params?.get('fx')?.includes('nopost') ? 0 : 2)
+  // 2: full quality · 1: lower pixel ratio · 0: no post-processing.
+  // Post-processing is fill-rate bound, so the pixel ratio is the main cost: 1.5 with SMAA instead of
+  // 4× MSAA looks the same next to the page's type and renders 2–3× faster than 1.75 with MSAA.
+  const [level, setLevel] = useState(2)
   const hq = level > 0
   const [ready, setReady] = useState(false)
   const lens = useMemo<Lens>(() => ({ target: new THREE.Vector3(), distance: 40 }), [])
   const dof = useRef<DepthOfFieldEffect | null>(null)
-  const dpr = useMemo(() => Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, params?.get('dpr') ? +params.get('dpr')! : level === 2 ? 1.75 : 1.25), [level])
+  const dpr = useMemo(() => Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, level === 2 ? 1.5 : 1.15), [level])
 
   return (
     <Canvas
       className={`factory-canvas${ready ? ' is-ready' : ''}`}
-      shadows={params?.get('fx')?.includes('noshadow') ? false : "percentage"}
+      shadows="percentage"
       dpr={dpr}
       frameloop={active ? 'always' : 'never'}
       camera={{ fov: 18, near: 5, far: 300, position: [0, 14, 80] }}
@@ -248,15 +290,13 @@ export default function FactoryScene({ focus, active }: FactorySceneProps) {
         powerPreference: 'high-performance',
         stencil: false,
       }}
-      onCreated={(state) => {
-        const { gl } = state
-        ;(window as any).__fw = state
+      onCreated={({ gl }) => {
         gl.toneMapping = THREE.NoToneMapping
       }}
     >
       <color attach="background" args={[COL.paper]} />
       <PerformanceMonitor
-        bounds={() => (params?.get('fx') ? [0, 1e9] : [32, 1000])}
+        bounds={() => [45, 1000]}
         flipflops={4}
         onDecline={() => setLevel((l) => Math.max(0, l - 1))}
         onFallback={() => setLevel(0)}
@@ -290,11 +330,17 @@ export default function FactoryScene({ focus, active }: FactorySceneProps) {
 
         {hq && <FocusPuller lens={lens} dof={dof} />}
         {hq ? (
-          <EffectComposer multisampling={params?.get('ms') ? +params.get('ms')! : 4} enableNormalPass={false}>
-            {!params?.get('fx')?.includes('noao') && <N8AO halfRes aoRadius={1.1} distanceFalloff={0.8} intensity={3.4} quality={(params?.get('aoq') as 'medium') ?? 'medium'} color="#1d1915" />}
-            {!params?.get('fx')?.includes('nodof') && <DepthOfField ref={dof} target={[0, 0, 0]} focusRange={8} bokehScale={2.4} resolutionScale={params?.get('dofres') ? +params.get('dofres')! : 0.75} />}
-            {!params?.get('fx')?.includes('nobloom') && <Bloom levels={params?.get('blv') ? +params.get('blv')! : undefined} mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.55} />}
-              {params?.get('smaa') ? <SMAA /> : <></>}
+          <EffectComposer multisampling={0} enableNormalPass={false}>
+            <N8AO halfRes aoRadius={1.1} distanceFalloff={0.8} intensity={3.4} quality="low" color="#1d1915" />
+            <DepthOfField ref={dof} target={[0, 0, 0]} focusRange={8} bokehScale={2.4} resolutionScale={0.5} />
+            <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.55} />
+            {look !== 'color' ? <Look name={look} focus={focus} /> : <></>}
+            <SMAA />
+          </EffectComposer>
+        ) : look !== 'color' ? (
+          // the drawing is the look, so it stays on even when the rest of the post stack is shed
+          <EffectComposer multisampling={0} enableNormalPass={false}>
+            <Look name={look} focus={focus} />
           </EffectComposer>
         ) : (
           <></>
