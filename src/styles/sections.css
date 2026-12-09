@@ -15,8 +15,10 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding-top: clamp(100px, 13svh, 138px);
-  background: var(--paper);
+  padding-top: clamp(124px, 17svh, 176px);
+  background:
+    radial-gradient(1200px 560px at 50% 64%, rgba(255, 255, 255, 0.72), transparent 72%),
+    var(--paper);
 }
 
 /* centred headline over the plant, Glide-style */
@@ -27,22 +29,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-}
-
-/*
- * The stage pins while the page scrolls through the tour; the spacer after it is the scroll length.
- * Hero.tsx sets the pin's `top` so it sits centred under the nav, or bottom-aligned when it's taller.
- */
-.hero__pin {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flow-root;
-  /* the glow behind the plant travels with it */
-  background: radial-gradient(1200px 560px at 50% 52%, rgba(255, 255, 255, 0.72), transparent 72%);
-}
-.hero__tour {
-  height: 260svh;
+  margin-bottom: clamp(20px, 3.2vw, 44px);
 }
 
 /* the plant in section, full bleed */
@@ -115,8 +102,11 @@
   padding-right: 0.04em;
 }
 .hero__sub {
-  margin-top: 18px;
+  margin-top: clamp(22px, 2.4vw, 32px);
   max-width: 33em;
+}
+.hero__cta {
+  margin-top: clamp(22px, 2.4vw, 30px);
 }
 
 /* Foreman telemetry panel peeking out of the hero */
@@ -279,9 +269,6 @@
   .hero__panel-wrap {
     margin-top: -28px;
   }
-  .hero__tour {
-    height: 220svh;
-  }
   .factory-canvas {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 84%, transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 84%, transparent 100%);
@@ -295,13 +282,13 @@
 /* short laptop screens */
 @media (max-height: 820px) and (min-width: 901px) {
   .hero {
-    padding-top: 92px;
+    padding-top: 116px;
   }
   .hero__title {
     font-size: clamp(2.8rem, 5.4vw, 5.2rem);
   }
   .hero__sub {
-    margin-top: 14px;
+    margin-top: 20px;
   }
 }
 

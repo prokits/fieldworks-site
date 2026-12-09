@@ -66,7 +66,7 @@ export function Hero() {
           transition={{ duration: 0.9, delay: 0.42, ease: [0.22, 1, 0.36, 1] }}
         >
           <a className="btn btn--ink btn--lg" href="#applications">
-            See our solutions <Icon.Arrow width={16} height={16} />
+            See Our Solutions <Icon.Arrow width={16} height={16} />
           </a>
         </motion.div>
       </div>

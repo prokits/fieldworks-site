@@ -12,14 +12,6 @@ export const sim = {
   t: 52,
 }
 
-/**
- * Where the camera is on its tour of the floor: 0 is the overview, 1…4 are the cells in `CELLS` order,
- * and fractions sit between two stops. The hero writes it from the page scroll; the camera reads it every frame.
- */
-export const tour = {
-  p: 0,
-}
-
 export type CellId = 'palletizing' | 'tending' | 'vision' | 'logistics'
 
 export interface CellMeta {
