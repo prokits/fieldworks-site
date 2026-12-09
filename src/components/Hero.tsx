@@ -138,7 +138,7 @@ export function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
         >
-          We design, deploy and run robotic cells inside real factories — and stay on your floor until the line hits rate.
+          Fieldworks Engineering designs, builds and supports robotic automation for factories and warehouses. We stay on your floor until the line hits rate.
         </motion.p>
       </div>
 
