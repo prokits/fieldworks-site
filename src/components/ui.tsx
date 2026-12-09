@@ -34,16 +34,6 @@ export const Icon = {
       <path d="M5 12h14M13 6l6 6-6 6" />
     </svg>
   ),
-  ArrowUp: (p: SVGProps<SVGSVGElement>) => (
-    <svg {...base} {...p}>
-      <path d="M12 19V5M6 11l6-6 6 6" />
-    </svg>
-  ),
-  Clip: (p: SVGProps<SVGSVGElement>) => (
-    <svg {...base} {...p}>
-      <path d="M20.5 11.5l-8.2 8.2a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.6 1.6 0 01-2.3-2.3l7.8-7.8" />
-    </svg>
-  ),
   Menu: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base} {...p}>
       <path d="M4 8h16M4 16h16" />

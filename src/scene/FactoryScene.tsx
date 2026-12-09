@@ -13,7 +13,7 @@ import { Palletizing } from './cells/Palletizing'
 import { MachineTending } from './cells/MachineTending'
 import { VisionPick } from './cells/VisionPick'
 import { Logistics } from './cells/Logistics'
-import { sim, type CellId } from './sim'
+import { CELLS, sim, tour, type CellId } from './sim'
 import { LOOKS, LookEffect, type LookName } from './look'
 
 /* ------------------------------------------------------------------ */
@@ -49,6 +49,41 @@ const SHOTS: Record<CellId, Shot> = {
   logistics: { box: slice(4.6, 17.4), az: -0.1, el: 0.13, pad: 1.0, sway: 0.05 },
 }
 
+/** the tour's stops in scroll order: the overview, then each cell */
+const STOPS: Shot[] = [OVERVIEW, ...CELLS.map((c) => SHOTS[c.id])]
+
+/** which two stops `p` falls between, and how far along: [index of the first, 0…1] */
+function between(p: number, count: number): [number, number] {
+  const q = THREE.MathUtils.clamp(p, 0, count - 1)
+  const i = Math.min(Math.floor(q), count - 2)
+  return [i, q - i]
+}
+
+// narrower screens crop into the middle of the plant rather than shrinking it to a strip
+const narrowOf = (s: Shot, aspect: number) =>
+  s === OVERVIEW ? THREE.MathUtils.clamp(aspect / 1.9, 0.45, 1) : THREE.MathUtils.clamp(aspect / 1.6, 0.6, 1)
+
+const _shot: Shot = { box: [0, 0, 0, 0, 0, 0], az: 0, el: 0, pad: 1, sway: 0 }
+
+/**
+ * The shot at tour position `p`, blended between the two stops either side of it. Moving between two
+ * cells the camera lifts and pulls back a little at the midpoint, so it reads as a crane move along the
+ * section rather than a flat slide.
+ */
+function shotAt(p: number, aspect: number): Shot {
+  const [i, f] = between(p, STOPS.length)
+  const a = STOPS[i]
+  const b = STOPS[i + 1]
+  const mix = (x: number, y: number) => x + (y - x) * f
+  for (let k = 0; k < 6; k++) _shot.box[k] = mix(a.box[k], b.box[k])
+  const arc = i > 0 ? Math.sin(Math.PI * f) : 0
+  _shot.az = mix(a.az, b.az)
+  _shot.el = mix(a.el, b.el) + arc * 0.05
+  _shot.pad = mix(a.pad * narrowOf(a, aspect), b.pad * narrowOf(b, aspect)) * (1 + arc * 0.14)
+  _shot.sway = mix(a.sway, b.sway)
+  return _shot
+}
+
 /** vertical framing offset in NDC (positive lifts the subject); the shots are framed directly */
 const LIFT_NDC = 0
 
@@ -81,19 +116,38 @@ function fitDistance(cam: THREE.PerspectiveCamera, dir: THREE.Vector3, target: T
 const dirOf = (az: number, el: number, out = new THREE.Vector3()) =>
   out.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
 
-/**
- * Damped orbit rig. The camera state is (target, azimuth, elevation, distance),
- * each eased on its own, so moving between cells reads as a crane move instead
- * of a straight-line slide — and it rises a little while it travels.
- */
 /** what the rig is looking at right now — the depth of field follows it */
 interface Lens {
   target: THREE.Vector3
   distance: number
 }
 
-function CameraRig({ focus, reduced, lens }: { focus: CellId | null; reduced: boolean; lens: Lens }) {
-  const { camera, pointer, size } = useThree()
+/** the tour position the scene is drawing this frame: `tour.p` with the scroll's steps smoothed out */
+interface View {
+  p: number
+}
+
+/**
+ * Eases the drawn tour position toward the scrolled one, so wheel notches glide instead of jumping.
+ * With reduced motion the view cuts from stop to stop instead of travelling.
+ */
+function TourEase({ view, reduced }: { view: View; reduced: boolean }) {
+  useFrame((_, dt) => {
+    if (reduced) {
+      view.p = Math.round(tour.p)
+      return
+    }
+    view.p += (tour.p - view.p) * (1 - Math.exp(-Math.min(dt, 0.1) * 4.5))
+  })
+  return null
+}
+
+/**
+ * Damped orbit rig. The camera state is (target, azimuth, elevation, distance), each eased on its own
+ * toward the shot at the current tour position.
+ */
+function CameraRig({ view, reduced, lens }: { view: View; reduced: boolean; lens: Lens }) {
+  const { camera, pointer, size, clock } = useThree()
   const cam = camera as THREE.PerspectiveCamera
   const st = useRef<{
     t: THREE.Vector3
@@ -103,7 +157,7 @@ function CameraRig({ focus, reduced, lens }: { focus: CellId | null; reduced: bo
   } | null>(null)
   const goal = useMemo(() => new THREE.Vector3(), [])
   const dir = useMemo(() => new THREE.Vector3(), [])
-  const held = useRef(0)
+  const born = useRef(-1)
 
   useEffect(() => {
     cam.setViewOffset(size.width, size.height, 0, size.height * LIFT_NDC * 0.5, size.width, size.height)
@@ -111,21 +165,16 @@ function CameraRig({ focus, reduced, lens }: { focus: CellId | null; reduced: bo
     return () => cam.clearViewOffset()
   }, [cam, size.width, size.height])
 
-  useEffect(() => {
-    held.current = 0
-  }, [focus])
-
   useFrame((_, dt) => {
-    const s = focus ? SHOTS[focus] : OVERVIEW
+    const s = shotAt(view.p, cam.aspect)
     const step = Math.min(dt, 0.1)
-    held.current += step
-    // narrower screens crop into the middle of the plant rather than shrinking it to a strip
-    const narrow = s === OVERVIEW ? THREE.MathUtils.clamp(cam.aspect / 1.9, 0.45, 1) : THREE.MathUtils.clamp(cam.aspect / 1.6, 0.6, 1)
-    const sway = reduced ? 0 : Math.sin(held.current * 0.16) * s.sway
+    const time = clock.elapsedTime
+    if (born.current < 0) born.current = time
+    const sway = reduced ? 0 : Math.sin(time * 0.16) * s.sway
     const az = s.az + sway + (reduced ? 0 : pointer.x * 0.035)
     const el = s.el + (reduced ? 0 : pointer.y * 0.018)
     goal.set((s.box[0] + s.box[3]) / 2, (s.box[1] + s.box[4]) / 2, (s.box[2] + s.box[5]) / 2)
-    const d = fitDistance(cam, dirOf(az, el, dir), goal, s.box, s.pad * narrow)
+    const d = fitDistance(cam, dirOf(az, el, dir), goal, s.box, s.pad)
 
     if (!st.current) {
       // opening move: start high and wide, settle onto the shot
@@ -137,12 +186,13 @@ function CameraRig({ focus, reduced, lens }: { focus: CellId | null; reduced: bo
       }
     }
     const c = st.current
-    const k = 1 - Math.exp(-step * 1.7)
-    const travel = c.t.distanceTo(goal)
+    // a slow settle for the opening move, then a tighter follow so the floor tracks the scroll
+    const rate = THREE.MathUtils.lerp(1.7, 5, THREE.MathUtils.smoothstep(time - born.current, 2, 4))
+    const k = reduced ? 1 : 1 - Math.exp(-step * rate)
     c.t.lerp(goal, k)
     c.az += (az - c.az) * k
-    c.el += (el + Math.min(travel / 18, 1) * 0.08 - c.el) * k
-    c.d += (d * (1 + Math.min(travel / 30, 0.3)) - c.d) * k
+    c.el += (el - c.el) * k
+    c.d += (d - c.d) * k
     cam.position.copy(c.t).addScaledVector(dirOf(c.az, c.el, dir), c.d)
     cam.lookAt(c.t)
     lens.target.copy(c.t)
@@ -164,9 +214,10 @@ function FocusPuller({ lens, dof }: { lens: Lens; dof: RefObject<DepthOfFieldEff
 }
 
 /*
- * The drawing's focus window, in world x. The cell in focus is drawn in full ink with its orange;
- * the rest of the plant fades back to a ghosted context drawing. The overview keeps the whole
- * building and ghosts only the yard outside the walls.
+ * The drawing's focus window, in world x, plus how far the rest ghosts back. The cell in focus is
+ * drawn in full ink with its orange; the rest of the plant fades back to a ghosted context drawing.
+ * The overview keeps the whole building and ghosts only the yard outside the walls. Between two
+ * stops the window slides with the camera.
  */
 const WINDOWS: Record<CellId, [number, number]> = {
   palletizing: [-15.2, -6.6],
@@ -174,27 +225,22 @@ const WINDOWS: Record<CellId, [number, number]> = {
   vision: [0, 9],
   logistics: [9, 17.5],
 }
-const OVERVIEW_WINDOW: [number, number] = [-15.4, 15.4]
+const WINDOW_STOPS: [number, number, number][] = [[-15.4, 15.4, 0.55], ...CELLS.map((c) => [...WINDOWS[c.id], 1] as [number, number, number])]
 
-function Look({ name, focus }: { name: Exclude<LookName, 'color'>; focus: CellId | null }) {
+function Look({ name, view }: { name: Exclude<LookName, 'color'>; view: View }) {
   const camera = useThree((s) => s.camera)
   const dpr = useThree((s) => s.viewport.dpr)
   const effect = useMemo(() => new LookEffect(), [])
-  const win = useRef<[number, number, number] | null>(null)
   useEffect(() => effect.setLook(name), [effect, name])
   useEffect(() => () => effect.dispose(), [effect])
   effect.camera = camera
   effect.uniforms.get('uPx')!.value = dpr
-  useFrame((_, dt) => {
-    const [x0, x1] = focus ? WINDOWS[focus] : OVERVIEW_WINDOW
-    const g = focus ? 1 : 0.55
-    if (!win.current) win.current = [x0, x1, g]
-    const w = win.current
-    const k = 1 - Math.exp(-Math.min(dt, 0.1) * 2.4)
-    w[0] += (x0 - w[0]) * k
-    w[1] += (x1 - w[1]) * k
-    w[2] += (g - w[2]) * k
-    effect.uniforms.get('uFocus')!.value.set(w[0], w[1], 0.9, w[2])
+  useFrame(() => {
+    const [i, f] = between(view.p, WINDOW_STOPS.length)
+    const a = WINDOW_STOPS[i]
+    const b = WINDOW_STOPS[i + 1]
+    const mix = (k: number) => a[k] + (b[k] - a[k]) * f
+    effect.uniforms.get('uFocus')!.value.set(mix(0), mix(1), 0.9, mix(2))
   })
   return <primitive object={effect} dispose={null} />
 }
@@ -253,7 +299,6 @@ function Lights() {
 }
 
 export interface FactorySceneProps {
-  focus: CellId | null
   active: boolean
 }
 
@@ -266,7 +311,7 @@ const pausedSim = params?.get('pause') === '1'
 const lookParam = params?.get('look') as LookName | null
 const look: LookName = lookParam && (lookParam === 'color' || lookParam in LOOKS) ? lookParam : 'ink'
 
-export default function FactoryScene({ focus, active }: FactorySceneProps) {
+export default function FactoryScene({ active }: FactorySceneProps) {
   const reduced = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   // 2: full quality · 1: lower pixel ratio · 0: no post-processing.
   // Post-processing is fill-rate bound, so the pixel ratio is the main cost: 1.5 with SMAA instead of
@@ -275,6 +320,7 @@ export default function FactoryScene({ focus, active }: FactorySceneProps) {
   const hq = level > 0
   const [ready, setReady] = useState(false)
   const lens = useMemo<Lens>(() => ({ target: new THREE.Vector3(), distance: 40 }), [])
+  const view = useMemo<View>(() => ({ p: tour.p }), [])
   const dof = useRef<DepthOfFieldEffect | null>(null)
   const dpr = useMemo(() => Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, level === 2 ? 1.5 : 1.15), [level])
 
@@ -305,7 +351,8 @@ export default function FactoryScene({ focus, active }: FactorySceneProps) {
       <Suspense fallback={null}>
         <Ready onReady={() => setReady(true)} />
         <SimClock paused={pausedSim} />
-        <CameraRig focus={focus} reduced={reduced} lens={lens} />
+        <TourEase view={view} reduced={reduced} />
+        <CameraRig view={view} reduced={reduced} lens={lens} />
         <Lights />
 
         <Building />
@@ -334,13 +381,13 @@ export default function FactoryScene({ focus, active }: FactorySceneProps) {
             <N8AO halfRes aoRadius={1.1} distanceFalloff={0.8} intensity={3.4} quality="low" color="#1d1915" />
             <DepthOfField ref={dof} target={[0, 0, 0]} focusRange={8} bokehScale={2.4} resolutionScale={0.5} />
             <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.55} />
-            {look !== 'color' ? <Look name={look} focus={focus} /> : <></>}
+            {look !== 'color' ? <Look name={look} view={view} /> : <></>}
             <SMAA />
           </EffectComposer>
         ) : look !== 'color' ? (
           // the drawing is the look, so it stays on even when the rest of the post stack is shed
           <EffectComposer multisampling={0} enableNormalPass={false}>
-            <Look name={look} focus={focus} />
+            <Look name={look} view={view} />
           </EffectComposer>
         ) : (
           <></>

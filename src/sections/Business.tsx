@@ -381,7 +381,7 @@ export function LongGame() {
 /* contact                                                              */
 /* ------------------------------------------------------------------ */
 
-export function Contact({ task, setTask }: { task: string; setTask: (t: string) => void }) {
+export function Contact() {
   const [sent, setSent] = useState(false)
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -440,8 +440,6 @@ export function Contact({ task, setTask }: { task: string; setTask: (t: string) 
                 <textarea
                   name="job"
                   rows={4}
-                  value={task}
-                  onChange={(e) => setTask(e.target.value)}
                   placeholder="What’s the task, how many shifts, and what’s the rate today?"
                   required
                 />

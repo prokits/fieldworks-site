@@ -16,9 +16,7 @@
   display: flex;
   flex-direction: column;
   padding-top: clamp(100px, 13svh, 138px);
-  background:
-    radial-gradient(1200px 560px at 50% 64%, rgba(255, 255, 255, 0.72), transparent 72%),
-    var(--paper);
+  background: var(--paper);
 }
 
 /* centred headline over the plant, Glide-style */
@@ -29,6 +27,22 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
+}
+
+/*
+ * The stage pins while the page scrolls through the tour; the spacer after it is the scroll length.
+ * Hero.tsx sets the pin's `top` so it sits centred under the nav, or bottom-aligned when it's taller.
+ */
+.hero__pin {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flow-root;
+  /* the glow behind the plant travels with it */
+  background: radial-gradient(1200px 560px at 50% 52%, rgba(255, 255, 255, 0.72), transparent 72%);
+}
+.hero__tour {
+  height: 260svh;
 }
 
 /* the plant in section, full bleed */
@@ -56,17 +70,6 @@
 }
 .factory-canvas.is-ready {
   opacity: 1;
-}
-
-/* the prompt floats over the roofline */
-.hero__float {
-  position: absolute;
-  z-index: 6;
-  top: clamp(14px, 2.6vw, 40px);
-  left: 0;
-  right: 0;
-  margin-inline: auto;
-  width: min(560px, calc(100% - 32px));
 }
 
 .status__dot {
@@ -114,172 +117,6 @@
 .hero__sub {
   margin-top: 18px;
   max-width: 33em;
-}
-
-/* task prompt — the Glide-style "describe it" box, for automation */
-.prompt {
-  background: rgba(255, 255, 255, 0.9);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  backdrop-filter: blur(14px) saturate(1.3);
-  border: 1px solid rgba(19, 19, 19, 0.08);
-  border-radius: 18px;
-  padding: 14px 12px 10px 16px;
-  box-shadow:
-    var(--shadow-float),
-    0 28px 70px -28px rgba(30, 24, 16, 0.35);
-  transition: box-shadow 0.3s var(--ease);
-  text-align: left;
-}
-.prompt:focus-within {
-  box-shadow:
-    var(--shadow-float),
-    0 28px 70px -28px rgba(30, 24, 16, 0.35),
-    0 0 0 4px rgba(255, 91, 31, 0.14);
-}
-.prompt textarea {
-  display: block;
-  width: 100%;
-  border: 0;
-  outline: none;
-  resize: none;
-  background: transparent;
-  font-size: 1rem;
-  line-height: 1.45;
-  min-height: 46px;
-  padding: 0 4px 0 0;
-}
-.prompt textarea::placeholder {
-  color: var(--faint);
-}
-.prompt__row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-}
-.prompt__attach {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  padding: 6px 11px 6px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  font-size: 0.83rem;
-  font-weight: 480;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    border-color 0.2s;
-}
-.prompt__attach:hover {
-  background: var(--paper);
-  border-color: var(--line-2);
-}
-.prompt__attach span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.prompt__send {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--ink);
-  color: var(--paper);
-  transition:
-    background 0.25s var(--ease),
-    transform 0.25s var(--ease);
-}
-.prompt__send:hover {
-  background: var(--signal);
-  transform: translateY(-1px);
-}
-
-/* cell tabs over the scene */
-.cell-tabs {
-  position: absolute;
-  z-index: 6;
-  bottom: clamp(92px, 8.4vw, 122px);
-  left: 0;
-  right: 0;
-  margin-inline: auto;
-  width: max-content;
-  max-width: calc(100% - 24px);
-  display: flex;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 999px;
-  background: rgba(233, 230, 223, 0.74);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  backdrop-filter: blur(14px) saturate(1.3);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: var(--shadow-float);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.cell-tabs::-webkit-scrollbar {
-  display: none;
-}
-.cell-tabs__tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px 8px 12px;
-  border-radius: 999px;
-  font-size: 0.88rem;
-  font-weight: 480;
-  color: var(--ink-2);
-  white-space: nowrap;
-  transition:
-    background 0.3s var(--ease),
-    color 0.3s var(--ease),
-    box-shadow 0.3s var(--ease);
-}
-.cell-tabs__tab:hover {
-  color: var(--ink);
-  background: rgba(255, 255, 255, 0.45);
-}
-.cell-tabs__tab.is-active {
-  background: #fff;
-  color: var(--ink);
-  box-shadow:
-    0 1px 2px rgba(19, 19, 19, 0.08),
-    0 4px 12px -4px rgba(19, 19, 19, 0.12);
-}
-.cell-tabs__n {
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  color: var(--muted);
-  width: 14px;
-  text-align: center;
-}
-.cell-tabs__ring {
-  width: 14px;
-  height: 14px;
-  transform: rotate(-90deg);
-}
-.cell-tabs__ring circle {
-  fill: none;
-  stroke: var(--line-2);
-  stroke-width: 2.2;
-}
-.cell-tabs__ring .cell-tabs__ring-fill {
-  stroke: var(--signal);
-  stroke-dasharray: 37.7;
-  stroke-dashoffset: 37.7;
-  stroke-linecap: round;
-  animation: ring linear forwards;
-}
-@keyframes ring {
-  to {
-    stroke-dashoffset: 0;
-  }
 }
 
 /* Foreman telemetry panel peeking out of the hero */
@@ -420,14 +257,11 @@
   .hero__stage {
     height: clamp(380px, 60vw, 560px);
   }
-  .cell-tabs {
-    bottom: 58px;
-  }
   .hero__panel-wrap {
     margin-top: -44px;
   }
 }
-/* phones: the prompt drops into the flow above a taller, cropped view of the floor */
+/* phones: a taller, cropped view of the floor */
 @media (max-width: 640px) {
   .hero__title {
     font-size: clamp(2.7rem, 12.6vw, 4.2rem);
@@ -439,30 +273,14 @@
     margin-left: 0;
   }
   .hero__stage {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    margin-top: 0;
-  }
-  .hero__float {
-    position: relative;
-    top: auto;
-    order: -1;
-    margin-top: 24px;
-  }
-  .hero__canvas {
-    position: relative;
-    inset: auto;
-    height: clamp(280px, 80vw, 420px);
-    margin-top: -4px;
-  }
-  .cell-tabs {
-    position: relative;
-    bottom: auto;
-    margin-top: -46px;
+    height: clamp(300px, 84vw, 440px);
+    margin-top: 12px;
   }
   .hero__panel-wrap {
-    margin-top: 18px;
+    margin-top: -28px;
+  }
+  .hero__tour {
+    height: 220svh;
   }
   .factory-canvas {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 84%, transparent 100%);

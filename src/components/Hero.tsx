@@ -1,27 +1,47 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { CELLS, sim, telemetry, type CellId, type Telemetry } from '../scene/sim'
-import { Icon, LogoMark } from './ui'
+import { CELLS, sim, telemetry, tour, type CellId, type Telemetry } from '../scene/sim'
+import { LogoMark } from './ui'
 
 const FactoryScene = lazy(() => import('../scene/FactoryScene'))
 
-const CYCLE_MS = 7000
-const INTRO_MS = 3800
+/** the fixed nav's height; a pinned stage that fits below it is centred in the space left */
+const NAV_H = 68
 
-/** `?cell=palletizing` (or `all`) deep-links a view and stops the tour. */
-function initialView(): { focus: CellId | null; auto: boolean } {
-  if (typeof window === 'undefined') return { focus: null, auto: true }
+/** `?cell=palletizing` (or `all`) pins the camera on one view and ignores the scroll. */
+function fixedView(): number | null {
+  if (typeof window === 'undefined') return null
   const q = new URLSearchParams(window.location.search).get('cell')
-  if (q === 'all') return { focus: null, auto: false }
-  const hit = CELLS.find((c) => c.id === q)
-  return hit ? { focus: hit.id, auto: false } : { focus: null, auto: true }
+  if (q === 'all') return 0
+  const i = CELLS.findIndex((c) => c.id === q)
+  return i >= 0 ? i + 1 : null
 }
 
-export function Hero({ onTask }: { onTask: (text: string) => void }) {
-  const [view] = useState(initialView)
-  const [focus, setFocus] = useState<CellId | null>(view.focus)
-  const [auto, setAuto] = useState(view.auto)
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1)
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * Scroll progress through the pinned stage (0…1) to a tour position (0 = overview, 1…4 = the cells).
+ * The camera holds at each stop for a stretch of scroll before travelling to the next, and the
+ * first and last stops get a little extra so the tour starts and ends at rest.
+ */
+function tourPosition(u: number) {
+  const n = CELLS.length
+  const x = Math.min(Math.max(u * (n + 0.5) - 0.25, 0), n)
+  const i = Math.min(Math.floor(x), n - 1)
+  return i + smoothstep(0.2, 0.8, x - i)
+}
+
+export function Hero() {
+  const [fixed] = useState(fixedView)
+  const [focus, setFocus] = useState<CellId | null>(fixed ? CELLS[fixed - 1].id : null)
   const [inView, setInView] = useState(true)
+  const [pinTop, setPinTop] = useState(0)
+  const head = useRef<HTMLDivElement>(null)
+  const track = useRef<HTMLDivElement>(null)
+  const pin = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
 
   // pause the WebGL loop when the hero is off-screen
@@ -33,29 +53,66 @@ export function Hero({ onTask }: { onTask: (text: string) => void }) {
     return () => io.disconnect()
   }, [])
 
-  // overview first, then tour the cells
+  // the stage pins while the page scrolls past it, and the scroll drives the camera along the floor
   useEffect(() => {
-    if (!auto || !inView) return
-    const id = window.setTimeout(
-      () => {
-        setFocus((f) => {
-          const i = f ? CELLS.findIndex((c) => c.id === f) : -1
-          return CELLS[(i + 1) % CELLS.length].id
-        })
-      },
-      focus === null ? INTRO_MS : CYCLE_MS,
-    )
-    return () => window.clearTimeout(id)
-  }, [auto, focus, inView])
+    if (fixed !== null) {
+      tour.p = fixed
+      return
+    }
+    const headEl = head.current
+    const trackEl = track.current
+    const pinEl = pin.current
+    if (!headEl || !trackEl || !pinEl) return
+    let natural = 0 // the stage's page offset when it isn't pinned
+    let top = 0 // the stage's viewport offset while pinned
+    let height = 0
+    let fade = 1
+    let raf = 0
 
-  const select = useCallback((id: CellId | null) => {
-    setAuto(false)
-    setFocus((f) => (f === id ? null : id))
-  }, [])
+    const update = () => {
+      raf = 0
+      const r = trackEl.getBoundingClientRect()
+      // the headline fades as it scrolls up under the nav, gone by the time the stage pins
+      headEl.style.opacity = String(Math.min(Math.max(1 - (natural - r.top) / fade, 0), 1))
+      const range = r.height - height
+      const u = range > 0 ? Math.min(Math.max((top - r.top) / range, 0), 1) : 0
+      tour.p = tourPosition(u)
+      const i = Math.round(tour.p)
+      setFocus(i === 0 ? null : CELLS[i - 1].id)
+    }
+    // a stage that fits under the nav is centred there; a taller one pins with its bottom on the fold
+    const measure = () => {
+      const vh = window.innerHeight
+      height = pinEl.offsetHeight
+      natural = trackEl.getBoundingClientRect().top + window.scrollY
+      top = height <= vh - NAV_H ? NAV_H + (vh - NAV_H - height) / 2 : vh - height
+      // never pin lower than the stage already sits, or the tour would start before any scrolling
+      top = Math.min(top, natural)
+      fade = Math.max(natural - top, 120)
+      setPinTop(top)
+      update()
+    }
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+
+    const ro = new ResizeObserver(measure)
+    ro.observe(pinEl)
+    ro.observe(headEl)
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    measure()
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(raf)
+    }
+  }, [fixed])
 
   return (
     <section className="hero" id="top">
-      <div className="wrap hero__head">
+      <div className="wrap hero__head" ref={head}>
         <h1 className="display hero__title">
           {['We put robots', 'to work.'].map((line, i) => (
             <span className="hero__line" key={line}>
@@ -85,148 +142,22 @@ export function Hero({ onTask }: { onTask: (text: string) => void }) {
         </motion.p>
       </div>
 
-      <div className="hero__stage" ref={stage}>
-        <div className="hero__canvas">
-          <Suspense fallback={null}>
-            <FactoryScene focus={focus} active={inView} />
-          </Suspense>
+      <div className="hero__track" ref={track}>
+        <div className="hero__pin" ref={pin} style={{ top: pinTop }}>
+          <div className="hero__stage" ref={stage}>
+            <div className="hero__canvas">
+              <Suspense fallback={null}>
+                <FactoryScene active={inView} />
+              </Suspense>
+            </div>
+          </div>
+          <div className="wrap hero__panel-wrap">
+            <ForemanPanel focus={focus} />
+          </div>
         </div>
-        <motion.div
-          className="hero__float"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <TaskPrompt onSubmit={onTask} />
-        </motion.div>
-        <CellTabs focus={focus} auto={auto} onSelect={select} />
-      </div>
-
-      <div className="wrap hero__panel-wrap">
-        <ForemanPanel focus={focus} />
+        {fixed === null && <div className="hero__tour" aria-hidden="true" />}
       </div>
     </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-
-const EXAMPLES = [
-  'Palletize 1,200 cases an hour off line 3…',
-  'Load and unload two VMCs through second shift…',
-  'Check caps and fill levels at 60 jars a minute…',
-  'Move WIP totes between assembly and the dock…',
-]
-
-function useTypedPlaceholder(enabled: boolean) {
-  const [text, setText] = useState('')
-  useEffect(() => {
-    if (!enabled) return
-    let i = 0
-    let c = 0
-    let dir = 1
-    let hold = 0
-    const id = window.setInterval(() => {
-      const target = EXAMPLES[i]
-      if (hold > 0) {
-        hold--
-        return
-      }
-      c += dir
-      if (c > target.length) {
-        dir = -1
-        hold = 40
-        c = target.length
-      } else if (c < 0) {
-        dir = 1
-        c = 0
-        i = (i + 1) % EXAMPLES.length
-        hold = 6
-      }
-      setText(target.slice(0, c))
-    }, 38)
-    return () => window.clearInterval(id)
-  }, [enabled])
-  return text
-}
-
-function TaskPrompt({ onSubmit }: { onSubmit: (text: string) => void }) {
-  const [value, setValue] = useState('')
-  const [file, setFile] = useState<string | null>(null)
-  const [focused, setFocused] = useState(false)
-  const typed = useTypedPlaceholder(!value && !focused)
-  const area = useRef<HTMLTextAreaElement>(null)
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const text = [value.trim(), file ? `(Attached: ${file})` : ''].filter(Boolean).join('\n')
-    if (!text) {
-      area.current?.focus()
-      return
-    }
-    onSubmit(text)
-  }
-
-  return (
-    <form className="prompt" onSubmit={submit}>
-      <label className="sr-only" htmlFor="task">
-        Describe the job you want automated
-      </label>
-      <textarea
-        id="task"
-        ref={area}
-        rows={2}
-        value={value}
-        placeholder={focused ? 'Describe the job you want automated…' : typed || ' '}
-        onChange={(e) => setValue(e.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) submit(e)
-        }}
-      />
-      <div className="prompt__row">
-        <label className="prompt__attach">
-          <Icon.Clip width={15} height={15} />
-          <span>{file ? file : 'Attach a Floor Plan or Line Video'}</span>
-          <input type="file" hidden accept="image/*,video/*,.pdf,.dwg,.dxf" onChange={(e) => setFile(e.target.files?.[0]?.name ?? null)} />
-        </label>
-        <button className="prompt__send" type="submit" aria-label="Send to an engineer">
-          <Icon.ArrowUp width={16} height={16} />
-        </button>
-      </div>
-    </form>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-
-function CellTabs({ focus, auto, onSelect }: { focus: CellId | null; auto: boolean; onSelect: (id: CellId) => void }) {
-  return (
-    <div className="cell-tabs" role="tablist" aria-label="Cells on the demo floor">
-      {CELLS.map((c) => {
-        const active = focus === c.id
-        return (
-          <button
-            key={c.id}
-            role="tab"
-            aria-selected={active}
-            className={`cell-tabs__tab${active ? ' is-active' : ''}`}
-            onClick={() => onSelect(c.id)}
-          >
-            {active && auto ? (
-              <svg className="cell-tabs__ring" viewBox="0 0 16 16" aria-hidden="true" key={c.id}>
-                <circle cx="8" cy="8" r="6" />
-                <circle cx="8" cy="8" r="6" className="cell-tabs__ring-fill" style={{ animationDuration: `${CYCLE_MS}ms` }} />
-              </svg>
-            ) : (
-              <span className="cell-tabs__n">{c.n}</span>
-            )}
-            <span>{c.label}</span>
-          </button>
-        )
-      })}
-    </div>
   )
 }
 

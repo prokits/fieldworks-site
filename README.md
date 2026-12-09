@@ -14,7 +14,7 @@ npm run preview   # serve dist/
 
 | Path | What it is |
 | --- | --- |
-| `src/components/Hero.tsx` | Centred headline, the plant in section with the task prompt floating over it, cell tabs, Foreman telemetry panel |
+| `src/components/Hero.tsx` | Centred headline, then the plant in section pinned while you scroll the camera through the cells, Foreman telemetry panel |
 | `src/sections/Story.tsx` | Hardware marquee, 01 The gap, 02 Approach, 03 Applications, 04 Process |
 | `src/sections/Business.tsx` | 05 Foreman, 06 Pricing, 07 Cost curve, 08 Long game, Contact, Footer |
 | `src/site.ts` | Contact email + social links |
@@ -34,9 +34,9 @@ perspective), the way Glide's hero shows its building.
   IRB 2600 runs a demo cycle.
 - `Yard.tsx` — outside the walls: the Fieldworks site office (stacked containers + stair) and the deployment
   truck backed onto the dock.
-- `FactoryScene.tsx` — canvas, lights, camera rig (eases between an overview and a slice per cell, framed for
-  any aspect ratio; narrow screens crop into the middle), post FX (AO, depth of field that follows the
-  subject, bloom, then the drawing pass).
+- `FactoryScene.tsx` — canvas, lights, camera rig (follows the page scroll from an overview through a slice per
+  cell, lifting a little between cells, framed for any aspect ratio; narrow screens crop into the middle), post
+  FX (AO, depth of field that follows the subject, bloom, then the drawing pass).
 - `look.ts` — the house look: one post pass that redraws the render as a section drawing. Paper → graphite
   marker bands, ink outlines from the depth buffer, world-space pen hatching in the shadows, a 45° poché on
   the slab, and signal orange as the only colour, kept on the cell in focus while the rest of the plant
@@ -48,14 +48,17 @@ perspective), the way Glide's hero shows its building.
 - `cells/*` — the four cells: palletizing (fed by a case packer), CNC machine tending, vision pick, and
   intralogistics (the front aisle and the racking bay).
 - `sim.ts` — shared clock. Everything on the floor is a pure function of `sim.t`, and the hero
-  telemetry reads the same numbers, so the counters tick in step with the robots.
+  telemetry reads the same numbers, so the counters tick in step with the robots. It also holds `tour.p`, the
+  camera's place on the scroll tour, which `Hero.tsx` writes on scroll and the camera reads every frame.
 - `kit.tsx` — palette, shared materials/geometry, generated textures, and `<Static>`, which bakes fixed props
   (shell, fences, racking, conveyors…) into one mesh per material.
 - `models.tsx` — the low-poly prop models (plants, furniture, pallets, cartons, crates, truck, containers…) from
   `public/models/props.glb`, stood on the floor, sized to what each spot needs and recoloured to the palette.
 
-The WebGL loop pauses when the hero scrolls out of view. On slow devices it first lowers the pixel ratio,
-then drops post-processing.
+The stage pins while the page scrolls through `.hero__tour` (its height sets how much scroll the tour takes),
+holding on the overview and then on each cell before moving to the next. With reduced motion the camera cuts
+between stops instead of travelling. The WebGL loop pauses when the hero scrolls out of view. On slow devices
+it first lowers the pixel ratio, then drops post-processing.
 
 ### Robot models (`public/models/`)
 
@@ -78,7 +81,7 @@ swapping a model means re-packing it under the same key and updating its skin.
 
 Handy URL params for reviewing the scene:
 
-- `?cell=palletizing|tending|vision|logistics|all` — open on a view and stop the auto tour
+- `?cell=palletizing|tending|vision|logistics|all` — hold the camera on one view and ignore the scroll
 - `?t=50&pause=1` — pin the simulation at a given second
 
 ## Before launch — placeholders to replace
