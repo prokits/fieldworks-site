@@ -1,0 +1,1 @@
+Every button or heading should have capital letters for each word.

@@ -1,47 +1,23 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { CELLS, sim, telemetry, tour, type CellId, type Telemetry } from '../scene/sim'
-import { LogoMark } from './ui'
+import { CELLS, sim, telemetry, type CellId, type Telemetry } from '../scene/sim'
+import { Icon, LogoMark } from './ui'
 
 const FactoryScene = lazy(() => import('../scene/FactoryScene'))
 
-/** the fixed nav's height; a pinned stage that fits below it is centred in the space left */
-const NAV_H = 68
-
-/** `?cell=palletizing` (or `all`) pins the camera on one view and ignores the scroll. */
-function fixedView(): number | null {
+/** `?cell=palletizing` (or `all`) holds the camera on one view and ignores the pointer. */
+function heldView(): CellId | 'all' | null {
   if (typeof window === 'undefined') return null
   const q = new URLSearchParams(window.location.search).get('cell')
-  if (q === 'all') return 0
-  const i = CELLS.findIndex((c) => c.id === q)
-  return i >= 0 ? i + 1 : null
-}
-
-const smoothstep = (a: number, b: number, x: number) => {
-  const t = Math.min(Math.max((x - a) / (b - a), 0), 1)
-  return t * t * (3 - 2 * t)
-}
-
-/**
- * Scroll progress through the pinned stage (0…1) to a tour position (0 = overview, 1…4 = the cells).
- * The camera holds at each stop for a stretch of scroll before travelling to the next, and the
- * first and last stops get a little extra so the tour starts and ends at rest.
- */
-function tourPosition(u: number) {
-  const n = CELLS.length
-  const x = Math.min(Math.max(u * (n + 0.5) - 0.25, 0), n)
-  const i = Math.min(Math.floor(x), n - 1)
-  return i + smoothstep(0.2, 0.8, x - i)
+  if (q === 'all') return 'all'
+  return CELLS.find((c) => c.id === q)?.id ?? null
 }
 
 export function Hero() {
-  const [fixed] = useState(fixedView)
-  const [focus, setFocus] = useState<CellId | null>(fixed ? CELLS[fixed - 1].id : null)
+  const [hold] = useState(heldView)
+  // the cell under the pointer (or held); the Foreman panel follows it
+  const [focus, setFocus] = useState<CellId | null>(hold === 'all' ? null : hold)
   const [inView, setInView] = useState(true)
-  const [pinTop, setPinTop] = useState(0)
-  const head = useRef<HTMLDivElement>(null)
-  const track = useRef<HTMLDivElement>(null)
-  const pin = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
 
   // pause the WebGL loop when the hero is off-screen
@@ -53,66 +29,9 @@ export function Hero() {
     return () => io.disconnect()
   }, [])
 
-  // the stage pins while the page scrolls past it, and the scroll drives the camera along the floor
-  useEffect(() => {
-    if (fixed !== null) {
-      tour.p = fixed
-      return
-    }
-    const headEl = head.current
-    const trackEl = track.current
-    const pinEl = pin.current
-    if (!headEl || !trackEl || !pinEl) return
-    let natural = 0 // the stage's page offset when it isn't pinned
-    let top = 0 // the stage's viewport offset while pinned
-    let height = 0
-    let fade = 1
-    let raf = 0
-
-    const update = () => {
-      raf = 0
-      const r = trackEl.getBoundingClientRect()
-      // the headline fades as it scrolls up under the nav, gone by the time the stage pins
-      headEl.style.opacity = String(Math.min(Math.max(1 - (natural - r.top) / fade, 0), 1))
-      const range = r.height - height
-      const u = range > 0 ? Math.min(Math.max((top - r.top) / range, 0), 1) : 0
-      tour.p = tourPosition(u)
-      const i = Math.round(tour.p)
-      setFocus(i === 0 ? null : CELLS[i - 1].id)
-    }
-    // a stage that fits under the nav is centred there; a taller one pins with its bottom on the fold
-    const measure = () => {
-      const vh = window.innerHeight
-      height = pinEl.offsetHeight
-      natural = trackEl.getBoundingClientRect().top + window.scrollY
-      top = height <= vh - NAV_H ? NAV_H + (vh - NAV_H - height) / 2 : vh - height
-      // never pin lower than the stage already sits, or the tour would start before any scrolling
-      top = Math.min(top, natural)
-      fade = Math.max(natural - top, 120)
-      setPinTop(top)
-      update()
-    }
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update)
-    }
-
-    const ro = new ResizeObserver(measure)
-    ro.observe(pinEl)
-    ro.observe(headEl)
-    window.addEventListener('resize', measure)
-    window.addEventListener('scroll', onScroll, { passive: true })
-    measure()
-    return () => {
-      ro.disconnect()
-      window.removeEventListener('resize', measure)
-      window.removeEventListener('scroll', onScroll)
-      cancelAnimationFrame(raf)
-    }
-  }, [fixed])
-
   return (
     <section className="hero" id="top">
-      <div className="wrap hero__head" ref={head}>
+      <div className="wrap hero__head">
         <h1 className="display hero__title">
           {['We put robots', 'to work.'].map((line, i) => (
             <span className="hero__line" key={line}>
@@ -140,22 +59,28 @@ export function Hero() {
         >
           Fieldworks Engineering designs, builds and supports robotic automation for factories and warehouses. We stay on your floor until the line hits rate.
         </motion.p>
+        <motion.div
+          className="hero__cta"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.9, delay: 0.42, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <a className="btn btn--ink btn--lg" href="#applications">
+            See our solutions <Icon.Arrow width={16} height={16} />
+          </a>
+        </motion.div>
       </div>
 
-      <div className="hero__track" ref={track}>
-        <div className="hero__pin" ref={pin} style={{ top: pinTop }}>
-          <div className="hero__stage" ref={stage}>
-            <div className="hero__canvas">
-              <Suspense fallback={null}>
-                <FactoryScene active={inView} />
-              </Suspense>
-            </div>
-          </div>
-          <div className="wrap hero__panel-wrap">
-            <ForemanPanel focus={focus} />
-          </div>
+      <div className="hero__stage" ref={stage}>
+        <div className="hero__canvas">
+          <Suspense fallback={null}>
+            <FactoryScene active={inView} hold={hold} onFocus={setFocus} />
+          </Suspense>
         </div>
-        {fixed === null && <div className="hero__tour" aria-hidden="true" />}
+      </div>
+
+      <div className="wrap hero__panel-wrap">
+        <ForemanPanel focus={focus} />
       </div>
     </section>
   )
