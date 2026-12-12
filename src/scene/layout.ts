@@ -7,7 +7,7 @@ import type { CellId } from './sim'
  * through a cut at z = ZF, like an architectural section model.
  *
  *   x  -15 ............ 0 ............ 15
- *      high bay (sawtooth, crane) | two storeys (Foreman room + lab over vision + logistics)
+ *      high bay (sawtooth, crane) | two storeys (control room + lab over vision + logistics)
  */
 
 export const B = {

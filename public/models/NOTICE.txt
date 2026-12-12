@@ -48,3 +48,19 @@ extinguisher  "Fire Extinguisher" by Jarlan Perez, https://poly.pizza/m/71rR7Pae
 tote          "Plastic Container", https://opengameart.org/content/plastic-container (CC-BY 3.0), converted from OBJ
 planter       "planter" from City Kit (Suburban) by Kenney, https://kenney.nl (CC0)
 tree          "tree-large" from City Kit (Suburban) by Kenney, https://kenney.nl (CC0)
+
+
+Town models (city.glb)
+======================
+
+city.glb packs the low-poly town for the hero's opening aerial shot (scripts/pack-props.mjs). All are by
+Kenney, https://kenney.nl, released under CC0 1.0 (public domain), and are used unmodified apart from
+compression; the site draws them in greys at runtime.
+
+building-a … h, skyscraper-a/c/e   City Kit (Commercial): building-a … h, skyscraper-a/c/e
+tower-a/b/d/e/h/k, wide-a/b        City Kit (Commercial): low-detail-building-*, low-detail-building-wide-a/b
+road-straight, road-crossroad,     City Kit (Roads): road-straight, road-crossroad, road-intersection,
+road-intersection, road-crossing   road-crossing
+light                              City Kit (Roads): light-square
+tree-large, tree-small             City Kit (Suburban): tree-large, tree-small
+car-sedan, car-van, car-delivery   Car Kit: sedan, van, delivery

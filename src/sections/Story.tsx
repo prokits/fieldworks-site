@@ -1,46 +1,8 @@
 import { useRef } from 'react'
 import { motion, useScroll, useSpring } from 'motion/react'
-import { Reveal, SecHead } from '../components/ui'
-
-/* ------------------------------------------------------------------ */
-/* Capability marquee                                                  */
-/* ------------------------------------------------------------------ */
-
-const KIT = [
-  '6-axis industrial arms',
-  'Collaborative arms',
-  'SCARA',
-  'Delta pickers',
-  'AMRs & AGVs',
-  '2D / 3D vision',
-  'Vacuum & soft EOAT',
-  'Safety PLCs & light curtains',
-  'Robot foundation models',
-  'Foreman',
-]
-
-export function Platforms() {
-  const row = [...KIT, ...KIT]
-  return (
-    <section className="platforms" aria-label="Hardware we deploy">
-      <div className="wrap platforms__inner">
-        <p className="platforms__label">
-          <strong>Hardware-agnostic.</strong> <span className="muted">We spec what the job needs — not what we’re paid to push.</span>
-        </p>
-        <div className="marquee">
-          <div className="marquee__track">
-            {row.map((k, i) => (
-              <span className="marquee__item mono" key={i} aria-hidden={i >= KIT.length}>
-                <i />
-                {k}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
+import { Icon, Reveal } from '../components/ui'
+import { APPLICATIONS, appHref } from '../content/applications'
+import { Link } from '../router'
 
 /* ------------------------------------------------------------------ */
 /* 01 — the gap                                                         */
@@ -50,7 +12,6 @@ export function Gap() {
   return (
     <section className="section gap" id="gap">
       <div className="wrap">
-        <SecHead n="01" label="The gap" />
         <div className="gap__grid">
           <Reveal>
             <h2 className="h2">
@@ -129,7 +90,7 @@ const PRINCIPLES = [
   },
   {
     t: 'Their brain or ours',
-    d: 'Off-the-shelf models where they’re proven. Our own Foreman stack where they aren’t. You get one cell that works — you never have to care which is which.',
+    d: 'Off-the-shelf models where they’re proven. Our own software where they aren’t. You get one cell that works — you never have to care which is which.',
     icon: (
       <svg viewBox="0 0 48 48" aria-hidden="true">
         <rect x="8" y="10" width="32" height="28" rx="6" />
@@ -155,7 +116,6 @@ export function Approach() {
   return (
     <section className="section approach" id="approach">
       <div className="wrap">
-        <SecHead n="02" label="Narrow on purpose" />
         <div className="split">
           <Reveal>
             <h2 className="h2">We start narrow — where every site looks like the last one.</h2>
@@ -187,94 +147,10 @@ export function Approach() {
 /* 03 — applications                                                    */
 /* ------------------------------------------------------------------ */
 
-const APPS = [
-  {
-    t: 'Palletizing & depalletizing',
-    d: 'Mixed-SKU patterns, slip sheets, label-out. Built for the end of line where people burn out fastest.',
-    spec: 'Up to 20 kg · 3D carton vision',
-    art: (
-      <svg viewBox="0 0 120 80" aria-hidden="true">
-        <path d="M10 70h100" className="base" />
-        <rect x="58" y="52" width="16" height="12" />
-        <rect x="76" y="52" width="16" height="12" />
-        <rect x="58" y="38" width="16" height="12" />
-        <rect x="76" y="38" width="16" height="12" className="fill" />
-        <path d="M54 66h42" />
-        <path d="M22 70V56 M22 56 L30 28 L48 32 L48 40" />
-        <rect x="42" y="40" width="12" height="3" className="fill" />
-      </svg>
-    ),
-  },
-  {
-    t: 'Machine tending',
-    d: 'CNC, injection molding and presses. Keep spindles cutting through second and third shift, lights-out.',
-    spec: 'VMC · lathe · IMM · press',
-    art: (
-      <svg viewBox="0 0 120 80" aria-hidden="true">
-        <path d="M10 70h100" className="base" />
-        <rect x="62" y="22" width="46" height="48" rx="2" />
-        <rect x="70" y="34" width="24" height="22" />
-        <path d="M20 70V58 M20 58 L28 34 L52 40 L62 44" />
-        <circle cx="64" cy="45" r="2.5" className="fill" />
-        <circle cx="102" cy="28" r="2" className="fill" />
-      </svg>
-    ),
-  },
-  {
-    t: 'Case packing & kitting',
-    d: 'Pick-to-box, kit assembly, insert and seal. Repetitive, high-mix work that never gets a stable crew.',
-    spec: 'Pick-to-box · tray · kit',
-    art: (
-      <svg viewBox="0 0 120 80" aria-hidden="true">
-        <path d="M10 70h100" className="base" />
-        <path d="M60 42h44v24H60z" />
-        <path d="M60 42l8-8h44l-8 8" />
-        <rect x="66" y="48" width="10" height="10" className="fill" />
-        <rect x="80" y="48" width="10" height="10" />
-        <path d="M22 70V50 M22 50 L36 26 L52 30 L52 38" />
-      </svg>
-    ),
-  },
-  {
-    t: 'Vision inspection',
-    d: 'Caps, fill levels, labels, welds and surface defects at line speed — with a reject you can actually trust.',
-    spec: 'Line-scan · 3D · AI defect models',
-    art: (
-      <svg viewBox="0 0 120 80" aria-hidden="true">
-        <path d="M10 70h100" className="base" />
-        <path d="M14 58h92" />
-        <rect x="24" y="48" width="8" height="10" />
-        <rect x="44" y="48" width="8" height="10" />
-        <rect x="84" y="48" width="8" height="10" />
-        <rect x="64" y="50" width="8" height="8" className="fill" />
-        <path d="M68 14v8 M60 22h16v8H60z" />
-        <path d="M62 30 L54 56 M74 30 L82 56" className="dash" />
-      </svg>
-    ),
-  },
-  {
-    t: 'Intralogistics',
-    d: 'AMRs moving WIP between cells, racking and the dock. No fixed conveyors, re-routable in an afternoon.',
-    spec: 'AMR fleets · tote & pallet',
-    art: (
-      <svg viewBox="0 0 120 80" aria-hidden="true">
-        <path d="M10 70h100" className="base" />
-        <rect x="22" y="56" width="40" height="10" rx="3" />
-        <rect x="28" y="44" width="28" height="12" className="fill" />
-        <circle cx="30" cy="68" r="2" />
-        <circle cx="54" cy="68" r="2" />
-        <path d="M72 61h30" className="dash" />
-        <path d="M96 55l6 6-6 6" />
-      </svg>
-    ),
-  },
-]
-
 export function Applications() {
   return (
     <section className="section applications" id="applications">
       <div className="wrap">
-        <SecHead n="03" label="What we deploy" />
         <div className="split">
           <Reveal>
             <h2 className="h2">Five jobs. Done properly, at every site.</h2>
@@ -287,14 +163,21 @@ export function Applications() {
           </Reveal>
         </div>
         <div className="apps">
-          {APPS.map((a, i) => (
-            <Reveal key={a.t} delay={(i % 3) * 0.07} className="app">
+          {APPLICATIONS.map((a, i) => (
+            <Reveal key={a.slug} delay={(i % 3) * 0.07} className="app app--link">
               <div className="app__art">{a.art}</div>
               <div className="app__body">
-                <h3 className="h3">{a.t}</h3>
+                <h3 className="h3">
+                  <Link href={appHref(a.slug)} className="app__link">
+                    {a.t}
+                  </Link>
+                </h3>
                 <p>{a.d}</p>
               </div>
-              <div className="app__spec mono">{a.spec}</div>
+              <div className="app__spec mono">
+                {a.spec}
+                <Icon.Arrow width={14} height={14} />
+              </div>
             </Reveal>
           ))}
           <Reveal delay={0.14} className="app app--ask">
@@ -303,9 +186,9 @@ export function Applications() {
               <h3 className="h3">If it repeats, ask us.</h3>
               <p>Welding, dispensing, sanding, line-side assembly. We’ll tell you straight if it won’t pencil out.</p>
             </div>
-            <a className="btn btn--ink" href="#contact">
-              Describe the Job
-            </a>
+            <Link className="btn btn--ink" href="/book-visit?app=other">
+              Describe The Job
+            </Link>
           </Reveal>
         </div>
       </div>
@@ -341,7 +224,7 @@ const STEPS = [
   {
     w: 'Week 9 →',
     t: 'Run, then expand',
-    d: 'Foreman watches every cycle. Most faults are fixed remotely in minutes; when they aren’t, we’re on site. Then we do the next line.',
+    d: 'We watch every cycle. Most faults are fixed remotely in minutes; when they aren’t, we’re on site. Then we do the next line.',
   },
 ]
 
@@ -352,7 +235,6 @@ export function Process() {
   return (
     <section className="section process" id="process">
       <div className="wrap">
-        <SecHead n="04" label="How a deployment runs" />
         <div className="process__grid">
           <div className="process__aside">
             <Reveal>
@@ -361,9 +243,9 @@ export function Process() {
                 The deployment is the product. Every step is a checklist we’ve run before — which is why our timelines are
                 commitments, not estimates.
               </p>
-              <a className="btn btn--ink btn--lg" href="#contact">
-                Book a Site Walk <svg className="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              </a>
+              <Link className="btn btn--ink btn--lg" href="/book-visit">
+                Book A Site Walk <Icon.Arrow width={16} height={16} />
+              </Link>
             </Reveal>
           </div>
           <div className="steps" ref={ref}>

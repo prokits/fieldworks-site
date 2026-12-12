@@ -11,7 +11,7 @@ import { Model, SKIN } from './models'
  * The plant in section. The front wall is cut away at z = B.zf and every cut
  * face is capped in ink, like an architectural section model. Left: a high bay
  * with a sawtooth roof and an overhead crane. Right: two storeys, with the
- * Foreman control room and the integration lab upstairs.
+ * control room and the integration lab upstairs.
  */
 
 const ZC = (B.zb + B.zf) / 2

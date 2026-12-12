@@ -184,38 +184,6 @@ body::after {
   color: var(--signal);
 }
 
-/* engineering-drawing section header: index, label, tick ruler */
-.sec-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: clamp(36px, 5vw, 64px);
-  color: var(--muted);
-}
-.sec-head__n {
-  color: var(--ink);
-}
-.sec-head__rule {
-  flex: 1;
-  height: 9px;
-  background:
-    linear-gradient(var(--line-2), var(--line-2)) 0 100% / 100% 1px no-repeat,
-    repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 12px) 0 100% / 100% 5px no-repeat,
-    repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 96px) 0 100% / 100% 9px no-repeat;
-}
-.sec-head--dark {
-  color: var(--on-dark-2);
-}
-.sec-head--dark .sec-head__n {
-  color: var(--on-dark);
-}
-.sec-head--dark .sec-head__rule {
-  background:
-    linear-gradient(var(--line-dark), var(--line-dark)) 0 100% / 100% 1px no-repeat,
-    repeating-linear-gradient(90deg, rgba(240, 238, 233, 0.16) 0 1px, transparent 1px 12px) 0 100% / 100% 5px no-repeat,
-    repeating-linear-gradient(90deg, rgba(240, 238, 233, 0.22) 0 1px, transparent 1px 96px) 0 100% / 100% 9px no-repeat;
-}
-
 /* ------------------------------ buttons ------------------------------ */
 
 .btn {

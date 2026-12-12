@@ -15,6 +15,8 @@ import { VisionPick } from './cells/VisionPick'
 import { Logistics } from './cells/Logistics'
 import { CELLS, sim, type CellId } from './sim'
 import { LOOKS, LookEffect, type LookName } from './look'
+import { AERIAL_AZ, reveal } from './reveal'
+import { City, HAZE, PLANT, SITE } from './City'
 
 /* ------------------------------------------------------------------ */
 /* framing                                                              */
@@ -30,7 +32,7 @@ interface Shot {
 }
 
 /*
- * Every shot looks into the section from the front (az ≈ 0) — an elevation with
+ * Every section shot looks into the cut from the front (az ≈ 0) — an elevation with
  * a little perspective.
  */
 const OVERVIEW: Shot = {
@@ -40,6 +42,20 @@ const OVERVIEW: Shot = {
   pad: 1.0,
   sway: 0.035,
 }
+
+/*
+ * The opening shot: the plant from high up and off to the front right, among the blocks of its
+ * neighbourhood, with the long lens flattening it all like a photo from a plane. The box is the stretch of
+ * neighbourhood that's framed; the plant sits in the middle of it.
+ */
+const AERIAL: Shot = {
+  box: [-34, 0, -26, 34, 10, 19],
+  az: AERIAL_AZ,
+  el: 0.6,
+  pad: 1.0,
+  sway: 0.05,
+}
+
 // `?cell=` holds one of these: a ~13 m slice of the section that keeps the neighbours in view, floor in the lower third
 const slice = (x0: number, x1: number): Shot['box'] => [x0, -2.0, B.zb, x1, 5.6, B.zf]
 const SHOTS: Record<CellId, Shot> = {
@@ -52,30 +68,30 @@ const SHOTS: Record<CellId, Shot> = {
 /** how far the overview leans toward a hovered cell: a share of the way to its centre, and a little closer */
 const LEAN = { pan: 0.14, zoom: 0.05 }
 
-/** vertical framing offset in NDC (positive lifts the subject); the shots are framed directly */
-const LIFT_NDC = 0
-
 const _fwd = new THREE.Vector3()
 const _right = new THREE.Vector3()
 const _up = new THREE.Vector3()
 const _v = new THREE.Vector3()
 const Y = new THREE.Vector3(0, 1, 0)
 
-/** distance along `dir` at which every corner of `box` fits the (vertically offset) frustum */
-function fitDistance(cam: THREE.PerspectiveCamera, dir: THREE.Vector3, target: THREE.Vector3, box: Shot['box'], pad: number) {
+/**
+ * Distance along `dir` at which every corner of `box` fits the frustum. `half` is how much of the frame's
+ * height (in NDC, either side of the target) the box may use; the view offset centres that band on the target.
+ */
+function fitDistance(cam: THREE.PerspectiveCamera, dir: THREE.Vector3, target: THREE.Vector3, box: Shot['box'], pad: number, half = 1) {
   _fwd.copy(dir).negate()
   _right.crossVectors(_fwd, Y).normalize()
   _up.crossVectors(_right, _fwd).normalize()
   const tv = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))
   const th = tv * cam.aspect
   const lim = 1 / pad
+  const hy = tv * half * lim
   let D = 0
   for (let i = 0; i < 8; i++) {
     _v.set(i & 1 ? box[3] : box[0], i & 2 ? box[4] : box[1], i & 4 ? box[5] : box[2]).sub(target)
     const along = _v.dot(dir)
     const x = _v.dot(_right)
     const y = _v.dot(_up)
-    const hy = tv * (y >= 0 ? lim - LIFT_NDC : lim + LIFT_NDC)
     D = Math.max(D, along + Math.abs(x) / (th * lim), along + Math.abs(y) / hy)
   }
   return D
@@ -86,9 +102,50 @@ const dirOf = (az: number, el: number, out = new THREE.Vector3()) =>
 
 // narrower screens crop into the middle of the plant rather than shrinking it to a strip
 const narrowOf = (s: Shot, aspect: number) =>
-  s === OVERVIEW ? THREE.MathUtils.clamp(aspect / 1.9, 0.45, 1) : THREE.MathUtils.clamp(aspect / 1.6, 0.6, 1)
+  s === OVERVIEW || s === AERIAL ? THREE.MathUtils.clamp(aspect / 1.9, 0.45, 1) : THREE.MathUtils.clamp(aspect / 1.6, 0.6, 1)
 
 const centreOf = (s: Shot, out: THREE.Vector3) => out.set((s.box[0] + s.box[3]) / 2, (s.box[1] + s.box[4]) / 2, (s.box[2] + s.box[5]) / 2)
+
+/** the rig's resting pose: target, orbit angles, distance, and the centre of the band it's framed in (NDC) */
+interface Pose {
+  t: THREE.Vector3
+  az: number
+  el: number
+  d: number
+  c: number
+}
+
+const _dir = new THREE.Vector3()
+const _a = new THREE.Vector3()
+
+/**
+ * The resting pose at point `p` of the dive, before sway, parallax and lean. The aerial shot is framed in the
+ * band of the stage that's on screen and the section fills the frame. On the way the camera drops in first,
+ * still looking down, and comes round and levels out onto the section last, like a drone setting down; the
+ * distance closes on a log scale, so the zoom keeps an even pace.
+ */
+function poseAt(p: number, cam: THREE.PerspectiveCamera, out: Pose) {
+  const mix = THREE.MathUtils.lerp
+  const ease = THREE.MathUtils.smootherstep
+  const fall = ease(p, 0, 0.86)
+  const swing = ease(p, 0.08, 0.94)
+  const level = ease(p, 0.22, 1)
+  centreOf(AERIAL, _a)
+  const dA = fitDistance(cam, dirOf(AERIAL.az, AERIAL.el, _dir), _a, AERIAL.box, AERIAL.pad * narrowOf(AERIAL, cam.aspect), (reveal.top - reveal.bottom) / 2)
+  centreOf(OVERVIEW, out.t)
+  const dS = fitDistance(cam, dirOf(OVERVIEW.az, OVERVIEW.el, _dir), out.t, OVERVIEW.box, OVERVIEW.pad * narrowOf(OVERVIEW, cam.aspect))
+  out.t.lerpVectors(_a, out.t, fall)
+  out.az = mix(AERIAL.az, OVERVIEW.az, swing)
+  out.el = mix(AERIAL.el, OVERVIEW.el, level)
+  out.d = Math.exp(mix(Math.log(dA), Math.log(dS), fall))
+  out.c = mix((reveal.top + reveal.bottom) / 2, 0, fall)
+  return out
+}
+
+/** puts the band's centre `c` (NDC, positive is up) on the camera's target */
+function offsetView(cam: THREE.PerspectiveCamera, w: number, h: number, c: number) {
+  cam.setViewOffset(w, h, 0, h * c * 0.5, w, h)
+}
 
 /** what the rig is looking at right now — the depth of field follows it */
 interface Lens {
@@ -109,57 +166,80 @@ interface Pointer {
 }
 
 /**
- * Damped orbit rig. The camera state is (target, azimuth, elevation, distance), each eased on its own.
- * It holds the overview and leans a little toward the hovered cell, or holds the slice `?cell=` asks for.
+ * Damped orbit rig. The camera state is (target, azimuth, elevation, distance, band centre), each eased on
+ * its own toward the pose at the current point of the dive. It leans a little toward the hovered cell, or
+ * holds the slice `?cell=` asks for.
  */
 function CameraRig({ hold, aim, reduced, lens }: { hold: CellId | null; aim: Aim; reduced: boolean; lens: Lens }) {
   const { camera, pointer, size, clock } = useThree()
   const cam = camera as THREE.PerspectiveCamera
-  const st = useRef<{
-    t: THREE.Vector3
-    az: number
-    el: number
-    d: number
-  } | null>(null)
-  const goal = useMemo(() => new THREE.Vector3(), [])
+  const st = useRef<Pose | null>(null)
+  const pose = useMemo<Pose>(() => ({ t: new THREE.Vector3(), az: 0, el: 0, d: 0, c: 0 }), [])
   const dir = useMemo(() => new THREE.Vector3(), [])
+  // the pointer, eased, for a little parallax
+  const eye = useMemo(() => ({ x: 0, y: 0 }), [])
+  const born = useRef(-1)
 
-  useEffect(() => {
-    cam.setViewOffset(size.width, size.height, 0, size.height * LIFT_NDC * 0.5, size.width, size.height)
-    cam.updateProjectionMatrix()
-    return () => cam.clearViewOffset()
-  }, [cam, size.width, size.height])
+  useEffect(() => () => cam.clearViewOffset(), [cam])
 
   useFrame((_, dt) => {
-    const s = hold ? SHOTS[hold] : OVERVIEW
     const step = Math.min(dt, 0.1)
-    const sway = reduced ? 0 : Math.sin(clock.elapsedTime * 0.16) * s.sway
-    const az = s.az + sway + (reduced ? 0 : pointer.x * 0.035)
-    const el = s.el + (reduced ? 0 : pointer.y * 0.018)
-    centreOf(s, goal)
-    let d = fitDistance(cam, dirOf(az, el, dir), goal, s.box, s.pad * narrowOf(s, cam.aspect))
+    const time = clock.elapsedTime
+    if (born.current < 0) born.current = time
+    let sway: number
+    if (hold) {
+      const s = SHOTS[hold]
+      centreOf(s, pose.t)
+      pose.az = s.az
+      pose.el = s.el
+      pose.c = 0
+      pose.d = fitDistance(cam, dirOf(s.az, s.el, dir), pose.t, s.box, s.pad * narrowOf(s, cam.aspect))
+      sway = s.sway
+    } else {
+      poseAt(reveal.p, cam, pose)
+      sway = THREE.MathUtils.lerp(AERIAL.sway, OVERVIEW.sway, THREE.MathUtils.smootherstep(reveal.p, 0, 1))
+    }
+    const az = pose.az + (reduced ? 0 : Math.sin(time * 0.16) * sway)
+    let d = pose.d
     if (!hold && aim.cell && !reduced) {
-      goal.x += (CELL_POS[aim.cell][0] - goal.x) * LEAN.pan
+      pose.t.x += (CELL_POS[aim.cell][0] - pose.t.x) * LEAN.pan
       d *= 1 - LEAN.zoom
     }
 
     if (!st.current) {
-      // opening move: start high and wide, settle onto the shot
+      // opening move: start higher and wider, turned a little, and settle onto the shot
       st.current = {
-        t: goal.clone(),
-        az: az + (reduced ? 0 : -0.32),
-        el: reduced ? el : el + 0.22,
-        d: reduced ? d : d * 1.45,
+        t: pose.t.clone(),
+        az: az + (reduced ? 0 : 0.3),
+        el: reduced ? pose.el : pose.el + 0.16,
+        d: reduced ? d : d * 1.4,
+        c: pose.c,
       }
     }
     const c = st.current
-    const k = 1 - Math.exp(-step * 1.7)
-    c.t.lerp(goal, k)
+    // a slow settle for the opening move, then a tight follow so the camera keeps up with the dive
+    const tight = Math.max(THREE.MathUtils.smoothstep(time - born.current, 1.5, 3.5), THREE.MathUtils.smoothstep(reveal.p, 0, 0.12))
+    const rate = THREE.MathUtils.lerp(1.7, 7, tight)
+    const k = 1 - Math.exp(-step * rate)
+    c.t.lerp(pose.t, k)
     c.az += (az - c.az) * k
-    c.el += (el - c.el) * k
+    c.el += (pose.el - c.el) * k
     c.d += (d - c.d) * k
+    c.c += (pose.c - c.c) * k
+
+    offsetView(cam, size.width, size.height, c.c)
     cam.position.copy(c.t).addScaledVector(dirOf(c.az, c.el, dir), c.d)
     cam.lookAt(c.t)
+    if (!reduced) {
+      // parallax: slide the eye across the view with the pointer, still aimed at the subject
+      const kp = 1 - Math.exp(-step * 2.4)
+      eye.x += (pointer.x - eye.x) * kp
+      eye.y += (pointer.y - eye.y) * kp
+      _right.set(1, 0, 0).applyQuaternion(cam.quaternion)
+      _up.set(0, 1, 0).applyQuaternion(cam.quaternion)
+      cam.position.addScaledVector(_right, eye.x * 0.035 * c.d).addScaledVector(_up, eye.y * 0.018 * c.d)
+      cam.lookAt(c.t)
+    }
     lens.target.copy(c.t)
     lens.distance = c.d
   })
@@ -170,32 +250,31 @@ function CameraRig({ hold, aim, reduced, lens }: { hold: CellId | null; aim: Aim
 const PICK_PLANE = new THREE.Plane(new THREE.Vector3(0, 0, 1), 1.5)
 
 /*
- * Finds the cell under the pointer: a ray onto the plane through the cells, then which cell's window
- * that x falls in. It casts from the overview at rest (no sway, parallax or lean), so the camera
- * leaning toward a cell can't move the pointer onto its neighbour. Only the ground floor counts.
+ * Finds the cell under the pointer: a ray onto the plane through the cells, then which cell's window that x
+ * falls in. It casts from the section at rest (no sway, parallax or lean), so the camera leaning toward a
+ * cell can't move the pointer onto its neighbour. Only the ground floor counts, and only once the camera
+ * has come down to the section.
  */
-function Picker({ pointer, aim, onAim }: { pointer: Pointer; aim: Aim; onAim: (id: CellId | null) => void }) {
+function Picker({ pointer, aim, onAim }: { pointer: Pointer; aim: Aim; onAim?: (id: CellId | null) => void }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const rest = useMemo(() => new THREE.PerspectiveCamera(), [])
   const ray = useMemo(() => new THREE.Raycaster(), [])
   const ndc = useMemo(() => new THREE.Vector2(), [])
-  const target = useMemo(() => new THREE.Vector3(), [])
+  const pose = useMemo<Pose>(() => ({ t: new THREE.Vector3(), az: 0, el: 0, d: 0, c: 0 }), [])
   const dir = useMemo(() => new THREE.Vector3(), [])
   const hit = useMemo(() => new THREE.Vector3(), [])
 
   useFrame(() => {
     let id: CellId | null = null
-    if (pointer.on) {
+    if (pointer.on && reveal.p > 0.94) {
       rest.fov = camera.fov
       rest.aspect = camera.aspect
       rest.near = camera.near
       rest.far = camera.far
       rest.updateProjectionMatrix()
-      centreOf(OVERVIEW, target)
-      dirOf(OVERVIEW.az, OVERVIEW.el, dir)
-      const d = fitDistance(rest, dir, target, OVERVIEW.box, OVERVIEW.pad * narrowOf(OVERVIEW, rest.aspect))
-      rest.position.copy(target).addScaledVector(dir, d)
-      rest.lookAt(target)
+      poseAt(1, rest, pose)
+      rest.position.copy(pose.t).addScaledVector(dirOf(pose.az, pose.el, dir), pose.d)
+      rest.lookAt(pose.t)
       rest.updateMatrixWorld()
       ray.setFromCamera(ndc.set(pointer.x, pointer.y), rest)
       if (ray.ray.intersectPlane(PICK_PLANE, hit) && hit.y > -1.5 && hit.y < B.floor2 + 0.3) {
@@ -204,7 +283,7 @@ function Picker({ pointer, aim, onAim }: { pointer: Pointer; aim: Aim; onAim: (i
     }
     if (id !== aim.cell) {
       aim.cell = id
-      onAim(id)
+      onAim?.(id)
     }
   })
   return null
@@ -225,7 +304,8 @@ function FocusPuller({ lens, dof }: { lens: Lens; dof: RefObject<DepthOfFieldEff
 /*
  * The drawing's focus window, in world x. The cell in focus is drawn in full ink with its orange;
  * the rest of the plant fades back to a ghosted context drawing. The overview keeps the whole
- * building and ghosts only the yard outside the walls.
+ * building and ghosts only the yard outside the walls. While the neighbourhood is up the window
+ * also closes in z to the plant's lot, and the blocks fade into haze with distance.
  */
 const WINDOWS: Record<CellId, [number, number]> = {
   palletizing: [-15.2, -6.6],
@@ -255,6 +335,9 @@ function Look({ name, aim }: { name: Exclude<LookName, 'color'>; aim: Aim }) {
     w[1] += (x1 - w[1]) * k
     w[2] += (g - w[2]) * k
     effect.uniforms.get('uFocus')!.value.set(w[0], w[1], 0.9, w[2])
+    const city = reveal.p < 0.999
+    effect.uniforms.get('uFocusZ')!.value.set(city ? SITE.z0 : -1e3, city ? SITE.z1 : 1e3)
+    effect.uniforms.get('uHaze')!.value.set(PLANT[0], PLANT[1], city ? HAZE[0] : 1e5, city ? HAZE[1] : 2e5)
   })
   return <primitive object={effect} dispose={null} />
 }
@@ -317,7 +400,9 @@ export interface FactorySceneProps {
   /** hold the camera on one cell (or the overview, `'all'`) and ignore the pointer */
   hold: CellId | 'all' | null
   /** the cell the scene is pointing at changed */
-  onFocus: (id: CellId | null) => void
+  onFocus?: (id: CellId | null) => void
+  /** the scene has drawn its first complete frame */
+  onReady?: () => void
 }
 
 // `?t=<seconds>&pause=1` pins the simulation — handy for reviewing a specific moment.
@@ -329,7 +414,7 @@ const pausedSim = params?.get('pause') === '1'
 const lookParam = params?.get('look') as LookName | null
 const look: LookName = lookParam && (lookParam === 'color' || lookParam in LOOKS) ? lookParam : 'ink'
 
-function FactoryScene({ active, hold, onFocus }: FactorySceneProps) {
+function FactoryScene({ active, hold, onFocus, onReady }: FactorySceneProps) {
   const reduced = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   // 2: full quality · 1: lower pixel ratio · 0: no post-processing.
   // Post-processing is fill-rate bound, so the pixel ratio is the main cost: 1.5 with SMAA instead of
@@ -349,6 +434,8 @@ function FactoryScene({ active, hold, onFocus }: FactorySceneProps) {
     pointer.on = true
   }
   const dof = useRef<DepthOfFieldEffect | null>(null)
+  // the dive waits for this: before the scene is up there's nothing to watch
+  useEffect(() => () => void (reveal.ready = false), [])
   const dpr = useMemo(() => Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, level === 2 ? 1.5 : 1.15), [level])
 
   return (
@@ -357,7 +444,7 @@ function FactoryScene({ active, hold, onFocus }: FactorySceneProps) {
       shadows="percentage"
       dpr={dpr}
       frameloop={active ? 'always' : 'never'}
-      camera={{ fov: 18, near: 5, far: 300, position: [0, 14, 80] }}
+      camera={{ fov: 18, near: 5, far: 600, position: [0, 14, 80] }}
       gl={{
         antialias: false,
         powerPreference: 'high-performance',
@@ -381,7 +468,13 @@ function FactoryScene({ active, hold, onFocus }: FactorySceneProps) {
       />
       {/* everything waits for the arm meshes, so the floor fades in complete */}
       <Suspense fallback={null}>
-        <Ready onReady={() => setReady(true)} />
+        <Ready
+          onReady={() => {
+            setReady(true)
+            reveal.ready = true
+            onReady?.()
+          }}
+        />
         <SimClock paused={pausedSim} />
         {!hold && <Picker pointer={pointer} aim={aim} onAim={onFocus} />}
         <CameraRig hold={held} aim={aim} reduced={reduced} lens={lens} />
@@ -391,6 +484,7 @@ function FactoryScene({ active, hold, onFocus }: FactorySceneProps) {
         <Crane />
         <Upstairs />
         <Yard />
+        <City />
         <Palletizing position={CELL_POS.palletizing} />
         <MachineTending position={CELL_POS.tending} />
         <VisionPick position={CELL_POS.vision} />

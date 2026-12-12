@@ -17,6 +17,8 @@ import * as THREE from 'three'
  *   - accent: the only colour left is signal orange, found by hue, and only
  *     inside the cell in focus. Everything outside it fades back to a ghosted
  *     context drawing.
+ *   - haze: the opening aerial shot's neighbourhood fades into the paper with
+ *     distance from the plant, so the blocks thin out instead of stopping.
  *
  * Looks (?look=): ink (default) · dither (ordered 3-ink dither) · model (flat
  * grey card model, no texture) · color (the plain render, no drawing pass).
@@ -44,6 +46,10 @@ uniform mat4 uProjInv;
 uniform mat4 uCamWorld;
 /* x0, x1 of the focus window (world x), feather, ghost strength */
 uniform vec4 uFocus;
+/* z0, z1 of the focus window (world z); the aerial shot narrows it to the plant's lot */
+uniform vec2 uFocusZ;
+/* the haze's centre (world x, z), the radius it starts at, the radius everything has faded out by */
+uniform vec4 uHaze;
 
 float lin2srgb(float x) { return x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1.0 / 2.4) - 0.055; }
 vec3 srgb2lin(vec3 c) { return mix(c * 0.0773993808, pow(c * 0.9478672986 + 0.0521327014, vec3(2.4)), step(0.04045, c)); }
@@ -96,7 +102,17 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 
   /* ---------------- focus window ---------------- */
   float inside = smoothstep(uFocus.x - uFocus.z, uFocus.x + uFocus.z, P.x) * (1.0 - smoothstep(uFocus.y - uFocus.z, uFocus.y + uFocus.z, P.x));
+  inside *= smoothstep(uFocusZ.x - uFocus.z, uFocusZ.x + uFocus.z, P.z) * (1.0 - smoothstep(uFocusZ.y - uFocus.z, uFocusZ.y + uFocus.z, P.z));
   float ghost = sky ? 0.0 : (1.0 - inside) * uFocus.w;
+  /* the haze goes by distance from the plant. The paper beside a block takes the ground behind it, so the
+     block's outline fades with the block rather than hanging on in the air */
+  vec3 Q = P;
+  if (sky) {
+    vec3 eye = uCamWorld[3].xyz;
+    vec3 ray = P - eye;
+    Q = ray.y < 0.0 ? eye - ray * (eye.y / ray.y) : vec3(uHaze.x, 0.0, uHaze.y);
+  }
+  float haze = smoothstep(uHaze.z, uHaze.w, length(Q.xz - uHaze.xy));
 
   /* ---------------- tone ---------------- */
   vec3 c = max(inputColor.rgb, 0.0);
@@ -158,7 +174,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float line = 0.0;
   if (uLine > 0.0) {
     vec2 o = texelSize * max(uPx * 0.8, 1.0);
-    float wc = sky ? 1.0 / 300.0 : invZ(uv);
+    float wc = sky ? 1.0 / cameraFar : invZ(uv);
     float wl = invZ(uv - vec2(o.x, 0.0));
     float wr = invZ(uv + vec2(o.x, 0.0));
     float wd = invZ(uv - vec2(0.0, o.y));
@@ -194,6 +210,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   outS = mix(outS, lineCol, clamp(line, 0.0, 1.0));
 
   if (sky) outS = mix(paperS, lineCol, clamp(line, 0.0, 1.0));
+  outS = mix(outS, paperS, haze);
 
   outputColor = vec4(srgb2lin(outS), inputColor.a);
 }
@@ -216,6 +233,8 @@ export class LookEffect extends Effect {
         ['uProjInv', new THREE.Uniform(new THREE.Matrix4())],
         ['uCamWorld', new THREE.Uniform(new THREE.Matrix4())],
         ['uFocus', new THREE.Uniform(new THREE.Vector4(-100, 100, 1, 0))],
+        ['uFocusZ', new THREE.Uniform(new THREE.Vector2(-1e3, 1e3))],
+        ['uHaze', new THREE.Uniform(new THREE.Vector4(0, 0, 1e5, 2e5))],
       ]),
     })
   }

@@ -12,7 +12,7 @@ import { newPose, samplePath, up, type Waypoint } from './kinematics'
 import { sim } from './sim'
 
 /*
- * Upstairs in the two-storey block: the Foreman control room (left) watching the
+ * Upstairs in the two-storey block: the control room (left) watching the
  * floor on a video wall, and the integration lab (right) where a white test arm
  * runs a demo cycle while the engineers tune it.
  */
@@ -123,7 +123,7 @@ function signTex() {
   x.fillStyle = '#26272A'
   x.font = '600 50px "Archivo", "Helvetica Neue", Arial, sans-serif'
   x.textBaseline = 'middle'
-  x.fillText('Foreman  ops', 80, 50)
+  x.fillText('Floor  ops', 80, 50)
   const t = screenTex(c)
   return t
 }

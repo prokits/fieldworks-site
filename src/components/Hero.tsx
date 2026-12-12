@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { motion } from 'motion/react'
-import { CELLS, sim, telemetry, type CellId, type Telemetry } from '../scene/sim'
-import { Icon, LogoMark } from './ui'
+import { CELLS, type CellId } from '../scene/sim'
+import { DIVE_MS, pinnedReveal, reveal } from '../scene/reveal'
+import { Icon } from './ui'
 
 const FactoryScene = lazy(() => import('../scene/FactoryScene'))
 
@@ -13,12 +14,265 @@ function heldView(): CellId | 'all' | null {
   return CELLS.find((c) => c.id === q)?.id ?? null
 }
 
+/**
+ * Whether the hero opens on the aerial shot and dives down to the section on the first scroll, or holds one
+ * point of that move. A held cell and reduced motion go straight to the section; `?reveal=` pins any point.
+ */
+function introMode(hold: CellId | 'all' | null): 'dive' | number {
+  if (hold) return 1
+  const pinned = pinnedReveal()
+  if (pinned !== null) return pinned
+  if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 1
+  return 'dive'
+}
+
+type Phase = 'aerial' | 'in' | 'section' | 'out'
+
+/** a trackpad's momentum keeps sending wheel events for a second or so; a gap this long means a new gesture */
+const GESTURE_GAP = 220
+/** how far a finger moves before it counts as a swipe */
+const SWIPE = 12
+
+const editable = (t: EventTarget | null) =>
+  t instanceof Element && !!t.closest('input, textarea, select, button, [contenteditable]:not([contenteditable="false"])')
+
+/**
+ * The dive. With the page at the top it holds the page still: the first scroll (wheel, swipe or key) plays the
+ * move from the aerial shot down to the section instead, and the page scrolls normally once the camera has
+ * landed. The rest of that gesture is swallowed, so a trackpad's momentum doesn't carry the page on by itself.
+ * A fresh scroll up at the top flies back out.
+ *
+ * The page is never locked: wheel and touch are only caught while it's at the top, and if it moves anyway
+ * (a link to a section, the scrollbar, the browser restoring the scroll on reload) the dive just finishes.
+ */
+function useDive(on: boolean, onPhase: (phase: Phase) => void) {
+  useEffect(() => {
+    if (!on) return
+    let phase: Phase = reveal.p >= 1 ? 'section' : 'aerial'
+    let raf = 0
+    let lastWheel = 0
+    let lastDelta = 0
+    // swallowing the tail of the gesture that set the dive off
+    let tail = false
+    let landed = 0
+    let touch: { y: number; top: boolean; used: boolean } | null = null
+    let caught = false
+
+    const atTop = () => window.scrollY <= 0
+    const set = (next: Phase) => {
+      phase = next
+      onPhase(next)
+      catchInput()
+    }
+
+    const fly = (to: 0 | 1) => {
+      cancelAnimationFrame(raf)
+      set(to ? 'in' : 'out')
+      const from = reveal.p
+      const span = DIVE_MS * Math.abs(to - from)
+      const t0 = performance.now()
+      const tick = (now: number) => {
+        const k = span > 0 ? Math.min(1, (now - t0) / span) : 1
+        reveal.p = from + (to - from) * k
+        if (k < 1) {
+          raf = requestAnimationFrame(tick)
+          return
+        }
+        landed = now
+        tail = to === 1
+        set(to ? 'section' : 'aerial')
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    // the scene isn't up yet, so there's nothing to watch: let the page scroll, and be on the section later
+    const skip = () => {
+      cancelAnimationFrame(raf)
+      reveal.p = 1
+      set('section')
+    }
+    const dive = () => {
+      if (phase !== 'aerial') return
+      if (reveal.ready) fly(1)
+      else skip()
+    }
+    const rise = () => {
+      if (phase === 'section' && reveal.ready && atTop()) fly(0)
+    }
+
+    const onWheel = (e: WheelEvent) => {
+      // pinch zoom, and sideways swipes (the browser's back and forward)
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+      const now = performance.now()
+      const fresh = now - lastWheel > GESTURE_GAP
+      const delta = Math.abs(e.deltaY)
+      // a new swipe on top of the old one's momentum
+      const harder = delta > lastDelta * 1.6 + 4
+      lastWheel = now
+      lastDelta = delta
+      if (phase === 'section') {
+        if (tail) {
+          if (!fresh && !harder && now - landed < 1500) {
+            e.preventDefault()
+            return
+          }
+          tail = false
+          catchInput()
+        }
+        if (e.deltaY < 0 && fresh && atTop() && reveal.ready) {
+          e.preventDefault()
+          rise()
+        }
+        return
+      }
+      if (phase === 'aerial' && !reveal.ready) {
+        if (e.deltaY > 0) skip()
+        return
+      }
+      e.preventDefault()
+      if (e.deltaY > 1) dive()
+    }
+
+    const onTouchStart = (e: TouchEvent) => {
+      touch = e.touches.length === 1 ? { y: e.touches[0].clientY, top: atTop(), used: false } : null
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 1) return
+      // > 0: the finger has moved up, which scrolls the page down
+      const dy = touch ? touch.y - e.touches[0].clientY : 0
+      if (phase === 'section') {
+        if (touch && touch.top && !touch.used && dy < -SWIPE && atTop() && reveal.ready) {
+          touch.used = true
+          if (e.cancelable) e.preventDefault()
+          rise()
+        }
+        return
+      }
+      if (phase === 'aerial' && !reveal.ready) {
+        if (dy > SWIPE) skip()
+        return
+      }
+      if (e.cancelable) e.preventDefault()
+      if (touch && !touch.used && dy > SWIPE) {
+        touch.used = true
+        dive()
+      }
+    }
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || editable(e.target)) return
+      const k = e.key
+      const down = k === ' ' ? !e.shiftKey : k === 'ArrowDown' || k === 'PageDown' || k === 'End'
+      const up = k === ' ' ? e.shiftKey : k === 'ArrowUp' || k === 'PageUp' || k === 'Home'
+      if (!down && !up) return
+      if (phase === 'section') {
+        if (up && atTop() && reveal.ready) {
+          e.preventDefault()
+          rise()
+        }
+        return
+      }
+      if (phase === 'aerial' && !reveal.ready) {
+        if (down) skip()
+        return
+      }
+      e.preventDefault()
+      if (down) dive()
+    }
+
+    const onScroll = () => {
+      if (phase !== 'section' && window.scrollY > 2) skip()
+      catchInput()
+    }
+
+    // wheel and touch listeners that can stop the scroll make the browser wait on them, so they're only
+    // there while there's something to catch: before and during the dive, and while the page is at the top
+    function catchInput() {
+      const want = phase !== 'section' || tail || atTop()
+      if (want === caught) return
+      caught = want
+      if (want) {
+        // whatever wheel gesture brought the page up here may still be going
+        lastWheel = performance.now()
+        window.addEventListener('wheel', onWheel, { passive: false })
+        window.addEventListener('touchmove', onTouchMove, { passive: false })
+      } else {
+        window.removeEventListener('wheel', onWheel)
+        window.removeEventListener('touchmove', onTouchMove)
+      }
+    }
+
+    catchInput()
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(raf)
+      if (caught) {
+        window.removeEventListener('wheel', onWheel)
+        window.removeEventListener('touchmove', onTouchMove)
+      }
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [on, onPhase])
+}
+
+/**
+ * Measures the band of the stage that's on screen with the page at the top (in NDC, inside the canvas's own
+ * fade at the top and bottom), which the aerial shot is framed in.
+ */
+function useBand(stage: RefObject<HTMLDivElement | null>, on: boolean) {
+  useLayoutEffect(() => {
+    const st = stage.current
+    if (!on || !st) {
+      reveal.top = 1
+      reveal.bottom = -1
+      return
+    }
+    let raf = 0
+    const measure = () => {
+      raf = 0
+      const r = st.getBoundingClientRect()
+      const top = r.top + window.scrollY
+      const y0 = Math.max(top + r.height * 0.07, 0)
+      const y1 = Math.min(top + r.height * 0.87, window.innerHeight - 16)
+      reveal.top = 1 - (2 * (y0 - top)) / r.height
+      reveal.bottom = Math.min(reveal.top - 0.4, 1 - (2 * (y1 - top)) / r.height)
+    }
+    const queue = () => {
+      if (!raf) raf = requestAnimationFrame(measure)
+    }
+    measure()
+    window.addEventListener('resize', queue)
+    // the headline settling (web fonts, wrapping) moves the stage too
+    const ro = new ResizeObserver(queue)
+    if (st.parentElement) ro.observe(st.parentElement)
+    void document.fonts?.ready.then(queue)
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      window.removeEventListener('resize', queue)
+    }
+  }, [stage, on])
+}
+
 export function Hero() {
   const [hold] = useState(heldView)
-  // the cell under the pointer (or held); the Foreman panel follows it
-  const [focus, setFocus] = useState<CellId | null>(hold === 'all' ? null : hold)
+  // set before the scene mounts, so it starts on the right frame
+  const [mode] = useState(() => {
+    const m = introMode(hold)
+    reveal.p = m === 'dive' ? (window.scrollY > 2 ? 1 : 0) : m
+    return m
+  })
+  const [phase, setPhase] = useState<Phase>(() => (reveal.p >= 1 ? 'section' : 'aerial'))
+  const [ready, setReady] = useState(false)
   const [inView, setInView] = useState(true)
   const stage = useRef<HTMLDivElement>(null)
+  const onReady = useCallback(() => setReady(true), [])
+
+  useDive(mode === 'dive', setPhase)
+  useBand(stage, mode !== 1)
 
   // pause the WebGL loop when the hero is off-screen
   useEffect(() => {
@@ -74,103 +328,19 @@ export function Hero() {
       <div className="hero__stage" ref={stage}>
         <div className="hero__canvas">
           <Suspense fallback={null}>
-            <FactoryScene active={inView} hold={hold} onFocus={setFocus} />
+            <FactoryScene active={inView} hold={hold} onReady={onReady} />
           </Suspense>
         </div>
       </div>
 
-      <div className="wrap hero__panel-wrap">
-        <ForemanPanel focus={focus} />
-      </div>
+      {mode === 'dive' && (
+        <div className={`dive-cue${ready && phase === 'aerial' ? ' is-on' : ''}`} aria-hidden="true">
+          Scroll To Look Inside
+          <svg viewBox="0 0 12 12" width="12" height="12">
+            <path d="M6 1.5v8M2.5 6.5 6 10l3.5-3.5" />
+          </svg>
+        </div>
+      )}
     </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-
-function overview(t: number): Telemetry {
-  const s = CELLS.map((c) => telemetry(c.id, t))
-  const sum = s[0].series.map((_, i) => s.reduce((a, x) => a + x.series[i] / x.series[x.series.length - 1], 0) * 25)
-  return {
-    status: 'running',
-    statusLabel: '4 of 4 cells running',
-    kpis: [
-      { label: 'Cells online', value: '4', unit: '/ 4' },
-      { label: 'Fleet uptime', value: '99.2', unit: '%' },
-      { label: 'Units today', value: (6240 + 182 + 14820 + Math.floor(t / 2.1)).toLocaleString('en-US'), live: true },
-      { label: 'Interventions', value: '0' },
-    ],
-    series: sum,
-  }
-}
-
-function ForemanPanel({ focus }: { focus: CellId | null }) {
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((x) => x + 1), 300)
-    return () => window.clearInterval(id)
-  }, [])
-  const data = focus ? telemetry(focus, sim.t) : overview(sim.t)
-  const cell = focus ? CELLS.find((c) => c.id === focus)! : null
-  void tick
-
-  return (
-    <div className="foreman-panel">
-      <div className="foreman-panel__bar">
-        <div className="foreman-panel__crumbs">
-          <LogoMark className="foreman-panel__logo" />
-          <span className="foreman-panel__app">Foreman</span>
-          <span className="foreman-panel__sep">/</span>
-          <span className="foreman-panel__cell">{cell ? `Cell ${cell.n} · ${cell.label}` : 'Demo floor · all cells'}</span>
-        </div>
-        <div className="foreman-panel__meta">
-          <span className="status">
-            <span className="status__dot" />
-            {data.statusLabel}
-          </span>
-          <span className="mono muted foreman-panel__note">Simulated demo data</span>
-        </div>
-      </div>
-      <div className="foreman-panel__body">
-        {data.kpis.map((k) => (
-          <div className="kpi" key={k.label}>
-            <div className="mono muted">{k.label}</div>
-            <div className="kpi__value">
-              {k.value}
-              {k.unit && <span className="kpi__unit">{k.unit}</span>}
-            </div>
-          </div>
-        ))}
-        <div className="kpi kpi--spark">
-          <div className="mono muted">{cell ? 'Throughput · last 2 h' : 'Fleet output · last 2 h'}</div>
-          <Sparkline values={data.series} />
-        </div>
-      </div>
-      <p className="foreman-panel__line muted">{cell ? cell.line : 'Palletizing · Machine tending · Vision pick · AMR fleet'}</p>
-    </div>
-  )
-}
-
-function Sparkline({ values }: { values: number[] }) {
-  const w = 220
-  const h = 44
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = max - min || 1
-  const pts = values.map((v, i) => [(i / (values.length - 1)) * w, h - 4 - ((v - min) / span) * (h - 10)] as const)
-  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')
-  const last = pts[pts.length - 1]
-  return (
-    <svg className="spark" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Throughput trend, steady">
-      <defs>
-        <linearGradient id="spark-fill" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#FF5B1F" stopOpacity="0.18" />
-          <stop offset="1" stopColor="#FF5B1F" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${d} L${w} ${h} L0 ${h} Z`} fill="url(#spark-fill)" />
-      <path d={d} fill="none" stroke="#FF5B1F" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={last[0]} cy={last[1]} r="3" fill="#FF5B1F" />
-    </svg>
   )
 }

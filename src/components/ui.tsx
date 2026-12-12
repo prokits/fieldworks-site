@@ -73,13 +73,3 @@ export function Reveal({
     </Comp>
   )
 }
-
-export function SecHead({ n, label, dark = false }: { n: string; label: string; dark?: boolean }) {
-  return (
-    <div className={`sec-head mono${dark ? ' sec-head--dark' : ''}`}>
-      <span className="sec-head__n">{n}</span>
-      <span>{label}</span>
-      <span className="sec-head__rule" aria-hidden="true" />
-    </div>
-  )
-}

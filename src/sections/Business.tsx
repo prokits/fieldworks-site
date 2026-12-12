@@ -1,196 +1,11 @@
-import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { Icon, LogoMark, Reveal, SecHead } from '../components/ui'
+import { useState, type FormEvent, type InputHTMLAttributes } from 'react'
+import { Icon, LogoMark, Reveal } from '../components/ui'
+import { APPLICATIONS, appHref } from '../content/applications'
+import { Link } from '../router'
 import { SITE } from '../site'
 
 /* ------------------------------------------------------------------ */
-/* 05 — Foreman                                                         */
-/* ------------------------------------------------------------------ */
-
-const FEATURES = [
-  {
-    t: 'Perception',
-    d: 'Vision models fine-tuned per SKU and per site, so a new carton or part is an afternoon’s work — not a re-integration.',
-  },
-  {
-    t: 'Skills',
-    d: 'Pick, place, tend, pack, inspect. Reusable behaviors that carry from one site to the next instead of being re-taught.',
-  },
-  {
-    t: 'Remote ops',
-    d: 'Exceptions route to a Fieldworks engineer in seconds. Most are resolved over the wire, without a truck roll.',
-  },
-  {
-    t: 'Fleet learning',
-    d: 'Every fault gets a root cause. Every fix ships to every cell running the same skill, overnight.',
-  },
-]
-
-const FLEET = [
-  { id: '01', name: 'Palletizing · Line 3', site: 'Plant A', state: 'Running', oee: 92 },
-  { id: '02', name: 'VMC tending · Bay 2', site: 'Plant A', state: 'Running', oee: 88 },
-  { id: '03', name: 'Vision pick · Fill line', site: 'Plant B', state: 'Assist', oee: 81 },
-  { id: '04', name: 'AMR fleet · 4 units', site: 'Plant B', state: 'Running', oee: 95 },
-  { id: '05', name: 'Palletizing · Line 1', site: 'Plant C', state: 'Running', oee: 90 },
-  { id: '06', name: 'Case packing · Kit 2', site: 'Plant C', state: 'Commissioning', oee: 0 },
-]
-
-const EVENTS = [
-  ['Cell 01', 'Carton skew detected — re-grip succeeded', '0.8 s'],
-  ['Cell 03', 'Cap missing on jar #48211 — rejected', 'auto'],
-  ['Fleet', 'Skill pick.carton v3.4 rolled out to 6 cells', 'ok'],
-  ['Cell 03', 'Vacuum drop on SCARA B — remote re-teach', '3 m 12 s'],
-  ['Cell 02', 'Tool wear 82% — swap scheduled 14:30', 'plan'],
-  ['Cell 04', 'Aisle B blocked by pallet jack — rerouted', '+11 s'],
-  ['Cell 05', 'Pattern change to SKU 2231-B, no stop', '0 s'],
-  ['Remote', 'Light curtain muting fault cleared by engineer', '1 m 40 s'],
-] as const
-
-function stamp(offsetSec: number) {
-  const d = new Date(Date.now() - offsetSec * 1000)
-  return d.toTimeString().slice(0, 8)
-}
-
-export function Foreman() {
-  const [head, setHead] = useState(0)
-  useEffect(() => {
-    const id = window.setInterval(() => setHead((h) => h + 1), 2600)
-    return () => window.clearInterval(id)
-  }, [])
-  const rows = Array.from({ length: 6 }, (_, i) => {
-    const k = head - i
-    const e = EVENTS[((k % EVENTS.length) + EVENTS.length) % EVENTS.length]
-    return { key: k, cell: e[0], msg: e[1], meta: e[2], time: stamp(i * 37 + 4) }
-  })
-
-  return (
-    <section className="section foreman" id="foreman">
-      <div className="wrap">
-        <SecHead n="05" label="The robot brain" dark />
-        <div className="split split--dark">
-          <Reveal>
-            <h2 className="h2">
-              Foreman. <span className="foreman__dim">The brain that ships with every cell.</span>
-            </h2>
-          </Reveal>
-          <Reveal delay={0.1}>
-            <p className="lead">
-              Perception, skills and fleet operations in one stack. It runs on the best off-the-shelf models available, tuned
-              on what we see in the field — and it’s how one engineer can watch over a dozen cells across three plants.
-            </p>
-          </Reveal>
-        </div>
-
-        <Reveal className="console" y={40}>
-          <div className="console__bar">
-            <div className="console__dots" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </div>
-            <div className="console__title">
-              <LogoMark className="console__logo" /> foreman <span>/ fleet</span>
-            </div>
-            <div className="console__tabs mono">
-              <span className="is-active">Cells</span>
-              <span>Events</span>
-              <span>Skills</span>
-            </div>
-          </div>
-          <div className="console__body">
-            <div className="console__fleet">
-              <div className="console__head mono">
-                <span>Cell</span>
-                <span>Site</span>
-                <span>State</span>
-                <span>OEE</span>
-              </div>
-              {FLEET.map((c) => (
-                <div className="console__row" key={c.id}>
-                  <span>
-                    <b className="mono">{c.id}</b> {c.name}
-                  </span>
-                  <span className="console__muted">{c.site}</span>
-                  <span className={`chip chip--${c.state.toLowerCase()}`}>
-                    <i />
-                    {c.state}
-                  </span>
-                  <span className="console__oee">
-                    {c.oee ? (
-                      <>
-                        <span className="console__bar-track">
-                          <span style={{ width: `${c.oee}%` }} />
-                        </span>
-                        <span className="mono">{c.oee}%</span>
-                      </>
-                    ) : (
-                      <span className="mono console__muted">—</span>
-                    )}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="console__log">
-              <div className="console__head mono">
-                <span>Live events</span>
-                <span className="console__live">
-                  <i /> streaming
-                </span>
-              </div>
-              <ul>
-                <AnimatePresence initial={false}>
-                  {rows.map((r) => (
-                    <motion.li
-                      key={r.key}
-                      layout
-                      initial={{ opacity: 0, y: -12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                    >
-                      <span className="mono console__time">{r.time}</span>
-                      <span>
-                        <b>{r.cell}</b> {r.msg}
-                      </span>
-                      <span className="mono console__meta">{r.meta}</span>
-                    </motion.li>
-                  ))}
-                </AnimatePresence>
-              </ul>
-            </div>
-          </div>
-          <div className="console__foot">
-            <div>
-              <span className="console__big">1 : 12</span>
-              <span className="mono console__muted">Engineer-to-cell target</span>
-            </div>
-            <div>
-              <span className="console__big">94%</span>
-              <span className="mono console__muted">Faults resolved remotely</span>
-            </div>
-            <div>
-              <span className="console__big">&lt; 4 min</span>
-              <span className="mono console__muted">Median time to assist</span>
-            </div>
-          </div>
-        </Reveal>
-
-        <div className="features">
-          {FEATURES.map((f, i) => (
-            <Reveal key={f.t} delay={i * 0.07} className="feature">
-              <span className="mono">0{i + 1}</span>
-              <h3 className="h3">{f.t}</h3>
-              <p>{f.d}</p>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* 06 — pricing                                                         */
+/* 05 — pricing                                                         */
 /* ------------------------------------------------------------------ */
 
 const PLANS = [
@@ -199,8 +14,9 @@ const PLANS = [
     tag: 'Most chosen',
     price: 'Base + per unit',
     sub: 'A monthly base plus a rate per pallet, part or pick.',
-    points: ['No capex — we own the robot', 'Integration, service and Foreman included', 'Uptime SLA with service credits', 'Add volume without a new contract'],
+    points: ['No capex — we own the robot', 'Integration, service and monitoring included', 'Uptime SLA with service credits', 'Add volume without a new contract'],
     cta: 'Price My Cell',
+    plan: 'output',
     featured: true,
   },
   {
@@ -208,14 +24,16 @@ const PLANS = [
     price: 'Flat monthly',
     sub: 'One fixed fee per cell, unlimited cycles.',
     points: ['Predictable opex', 'Same SLA, spares and support', 'Upgrade hardware mid-term', 'Ideal for steady volumes'],
-    cta: 'Talk to Sales',
+    cta: 'Talk To Sales',
+    plan: 'subscription',
   },
   {
     name: 'Turnkey',
     price: 'Buy the cell',
     sub: 'Own it outright, keep us on for care.',
     points: ['Capex-friendly for owned lines', 'Fieldworks Care: monitoring & spares', 'New skills as they ship', 'Full documentation & training'],
-    cta: 'Request a Quote',
+    cta: 'Request A Quote',
+    plan: 'turnkey',
   },
 ]
 
@@ -223,7 +41,6 @@ export function Pricing() {
   return (
     <section className="section pricing" id="pricing">
       <div className="wrap">
-        <SecHead n="06" label="Pricing" />
         <div className="split">
           <Reveal>
             <h2 className="h2">Pay per pallet. Not per robot.</h2>
@@ -261,10 +78,10 @@ export function Pricing() {
                   </li>
                 ))}
               </ul>
-              <a className={`btn ${p.featured ? 'btn--signal' : 'btn--ghost'}`} href="#contact">
+              <Link className={`btn ${p.featured ? 'btn--signal' : 'btn--ghost'}`} href={`/book-visit?plan=${p.plan}`}>
                 {p.cta}
                 <Icon.Arrow width={15} height={15} />
-              </a>
+              </Link>
             </Reveal>
           ))}
         </div>
@@ -274,7 +91,7 @@ export function Pricing() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 07 — cost curve                                                      */
+/* 06 — cost curve                                                      */
 /* ------------------------------------------------------------------ */
 
 // TODO(fieldworks): replace with your real baseline numbers once the first cells are live.
@@ -282,14 +99,13 @@ const LEDGER = [
   { m: 'Weeks from site walk to rate', now: '14', next: '6', how: 'Pre-validated cell designs per job family' },
   { m: 'Cells per remote engineer', now: '3', next: '10', how: 'Auto-recovery for the five most common faults' },
   { m: 'Truck rolls per cell, per month', now: '1.8', next: '0.3', how: 'Remote re-teach, spares staged on site' },
-  { m: 'Integration cost ÷ hardware cost', now: '2.6×', next: '1.2×', how: 'Standard EOAT + the Foreman skills library' },
+  { m: 'Integration cost ÷ hardware cost', now: '2.6×', next: '1.2×', how: 'Standard EOAT + our skills library' },
 ]
 
 export function CostCurve() {
   return (
     <section className="section costcurve" id="cost">
       <div className="wrap">
-        <SecHead n="07" label="Our cost curve" />
         <div className="split">
           <Reveal>
             <h2 className="h2">Hardware is the cheap part. We engineer the rest down.</h2>
@@ -328,7 +144,7 @@ export function CostCurve() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 08 — the long game                                                   */
+/* 07 — the long game                                                   */
 /* ------------------------------------------------------------------ */
 
 const ACTS = [
@@ -350,7 +166,7 @@ const ACTS = [
   {
     k: 'Act 4',
     t: 'Line intelligence',
-    d: 'Foreman sees every cycle on your floor. That becomes OEE, bottleneck and scheduling insight your MES doesn’t have.',
+    d: 'We see every cycle on your floor. That becomes OEE, bottleneck and scheduling insight your MES doesn’t have.',
   },
 ]
 
@@ -358,7 +174,6 @@ export function LongGame() {
   return (
     <section className="section longgame">
       <div className="wrap">
-        <SecHead n="08" label="The long game" />
         <Reveal>
           <h2 className="h2 longgame__title">The first cell is how we earn the second.</h2>
         </Reveal>
@@ -392,7 +207,6 @@ export function Contact() {
     <section className="section contact" id="contact">
       <div className="wrap contact__grid">
         <div className="contact__copy">
-          <SecHead n="09" label="Start here" />
           <Reveal>
             <h2 className="h2 contact__title">Show us the job nobody wants to staff.</h2>
             <p className="lead">Tell us what the job is and where it runs. An engineer — not a sales rep — will reply.</p>
@@ -406,7 +220,11 @@ export function Contact() {
             ))}
           </ol>
           <p className="contact__mail">
-            Or write to{' '}
+            Want to tell us more about the line?{' '}
+            <Link href="/book-visit" className="link">
+              Use the full visit form
+            </Link>
+            , or write to{' '}
             <a href={`mailto:${SITE.email}`} className="link">
               {SITE.email}
             </a>
@@ -454,7 +272,7 @@ export function Contact() {
                   </select>
                 </label>
                 <button className="btn btn--ink btn--lg" type="submit">
-                  Book a Site Walk <Icon.Arrow width={16} height={16} />
+                  Book A Site Walk <Icon.Arrow width={16} height={16} />
                 </button>
               </div>
             </form>
@@ -490,22 +308,24 @@ export function Footer() {
           <nav className="footer__cols" aria-label="Footer">
             <div>
               <span className="mono">Deploy</span>
-              <a href="#applications">Palletizing</a>
-              <a href="#applications">Machine tending</a>
-              <a href="#applications">Vision inspection</a>
-              <a href="#applications">Intralogistics</a>
+              {APPLICATIONS.map((a) => (
+                <Link key={a.slug} href={appHref(a.slug)}>
+                  {a.t}
+                </Link>
+              ))}
             </div>
             <div>
               <span className="mono">Company</span>
-              <a href="#approach">Approach</a>
-              <a href="#process">Deployment</a>
-              <a href="#foreman">Foreman</a>
-              <a href="#pricing">Pricing</a>
+              <Link href="/about">About</Link>
+              <Link href="/careers">Careers</Link>
+              <Link href="/#approach">Approach</Link>
+              <Link href="/#process">Deployment</Link>
+              <Link href="/#pricing">Pricing</Link>
             </div>
             <div>
               <span className="mono">Contact</span>
               <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
-              <a href="#contact">Book a site walk</a>
+              <Link href="/book-visit">Book a site visit</Link>
               <a href={SITE.linkedin} target="_blank" rel="noreferrer">
                 LinkedIn
               </a>
@@ -517,7 +337,10 @@ export function Footer() {
         </div>
         <div className="footer__bottom mono">
           <span>© {new Date().getFullYear()} Fieldworks Engineering</span>
-          <span>Systems integration · Robotics · Automation</span>
+          <span className="footer__legal">
+            <Link href="/privacy">Privacy Policy</Link>
+            <Link href="/terms">Terms &amp; Conditions</Link>
+          </span>
         </div>
       </div>
     </footer>
