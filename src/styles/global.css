@@ -10,12 +10,12 @@
   --card: #faf9f6;
   --ink: #131313;
   --ink-2: #3a3935;
-  --muted: #77736b;
-  --faint: #a39f96;
+  --muted: #68655e;
+  --faint: #706e68;
   --line: rgba(19, 19, 19, 0.1);
   --line-2: rgba(19, 19, 19, 0.18);
   --signal: #ff5b1f;
-  --signal-ink: #c2410c;
+  --signal-ink: #ac3708;
   --signal-wash: #ffe7dc;
   --hazard: #edbe2c;
   --ok: #1f9d55;
@@ -31,11 +31,12 @@
 
   --radius-sm: 10px;
   --radius: 16px;
-  --radius-lg: 24px;
+  --radius-lg: 16px;
   --gutter: clamp(16px, 4vw, 40px);
   --max: 1280px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --shadow-float: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 1px 2px rgba(19, 19, 19, 0.06), 0 12px 40px -12px rgba(30, 24, 16, 0.22);
+  --shadow-float:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 1px 2px rgba(19, 19, 19, 0.06), 0 12px 40px -12px rgba(30, 24, 16, 0.22);
 
   color-scheme: light;
 }
@@ -95,7 +96,7 @@ button {
 
 ::selection {
   background: var(--signal);
-  color: #fff;
+  color: var(--ink);
 }
 
 :focus-visible {
@@ -126,7 +127,7 @@ body::after {
 
 .section {
   position: relative;
-  padding-block: clamp(80px, 9vw, 132px);
+  padding-block: clamp(60px, 7.8vw, 116px);
 }
 
 /* ------------------------------ type ------------------------------ */
@@ -226,7 +227,7 @@ body::after {
 }
 .btn--signal {
   background: var(--signal);
-  color: #fff;
+  color: var(--ink);
 }
 .btn--signal:hover {
   background: #f04d12;
@@ -239,8 +240,50 @@ body::after {
 .btn svg {
   transition: transform 0.3s var(--ease);
 }
-.btn:hover svg.arrow {
-  transform: translateX(3px);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover svg.arrow,
+  .more:hover svg {
+    transform: translateX(3px);
+  }
+}
+.skip {
+  position: fixed;
+  z-index: 60;
+  top: 8px;
+  left: var(--gutter);
+  transform: translateY(-160%);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 16px;
+}
+.skip:focus {
+  transform: none;
+}
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+.more svg {
+  width: 20px;
+  height: 20px;
+  color: var(--signal);
+  transition: transform 180ms var(--ease);
+}
+@media (max-width: 359px) {
+  .nav__inner .brand {
+    font-size: 1rem;
+    gap: 6px;
+  }
+  .nav__inner .brand__mark {
+    width: 24px;
+  }
+  .nav__cta .btn {
+    font-size: 0.84rem;
+  }
 }
 
 /* ------------------------------ nav ------------------------------ */
@@ -333,13 +376,9 @@ body::after {
   .nav__links {
     display: none;
   }
-}
-@media (max-width: 640px) {
   .nav__inner {
-    grid-template-columns: 1fr auto;
-  }
-  .nav__cta {
-    display: none;
+    grid-template-columns: 1fr auto auto;
+    gap: 12px;
   }
   .nav__menu {
     display: inline-flex;
@@ -348,6 +387,9 @@ body::after {
     display: none;
   }
   .nav__sheet {
+    max-height: calc(100dvh - 68px);
+    overflow: auto;
+    overscroll-behavior: contain;
     display: grid;
     gap: 4px;
     padding: 8px var(--gutter) 20px;
@@ -363,8 +405,13 @@ body::after {
     font-size: 1.1rem;
     border-bottom: 1px solid var(--line);
   }
-  .nav__sheet .btn {
-    margin-top: 12px;
+}
+@media (max-width: 480px) {
+  .nav__cta .btn {
+    padding-inline: 14px;
+  }
+  .nav__inner {
+    gap: 8px;
   }
 }
 

@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { PageHead } from '../components/page'
-import { Link, useTitle } from '../router'
 import { SITE } from '../site'
 
 /*
@@ -24,7 +23,6 @@ function LegalPage({
   clauses: Clause[]
   email: string
 }) {
-  useTitle(`${title} — Fieldworks Engineering`)
   const active = useActiveSection(clauses.map((c) => c.id))
   return (
     <>
@@ -430,7 +428,7 @@ const TERMS: Clause[] = [
     body: (
       <p>
         We may update these terms. The date at the top shows when they last changed, and continuing to use the site means you
-        accept the update. Our <Link href="/privacy" className="link">privacy policy</Link> explains how we handle personal
+        accept the update. Our <a href="/privacy" className="link">privacy policy</a> explains how we handle personal
         information.
       </p>
     ),

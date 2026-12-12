@@ -1,9 +1,7 @@
-import { useMemo, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
-import { motion } from 'motion/react'
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { PageHead } from '../components/page'
 import { Icon } from '../components/ui'
 import { APPLICATIONS, titleCase } from '../content/applications'
-import { Link, useTitle } from '../router'
 import { SITE } from '../site'
 
 /* ------------------------------------------------------------------ */
@@ -44,71 +42,89 @@ const STEPS = [
   { id: 'visit', t: 'The Visit', hint: 'When we can walk the floor.', req: ['consent'] },
 ] as const
 
-const REQUIRED = STEPS.flatMap((s) => s.req)
+const REQUIRED: string[] = STEPS.flatMap((s) => s.req)
 
 /* ------------------------------------------------------------------ */
 
 export default function BookVisitPage() {
-  useTitle('Book A Visit — Fieldworks Engineering')
   const form = useRef<HTMLFormElement>(null)
   const [answered, setAnswered] = useState<Set<string>>(() => new Set())
-  const [sent, setSent] = useState<Summary | null>(null)
+  const [draft, setDraft] = useState('')
+  const [today, setToday] = useState('')
 
-  // `?app=palletizing` and `?plan=output` come from the Applications page and the pricing cards
-  const prefill = useMemo(() => {
-    const q = new URLSearchParams(window.location.search)
-    return { app: q.get('app'), plan: q.get('plan') }
+  useEffect(() => {
+    const date = new Date()
+    date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
+    setToday(date.toISOString().slice(0, 10))
+    const query = new URLSearchParams(location.search)
+    for (const [name, value] of [
+      ['apps', query.get('app')],
+      ['model', query.get('plan')],
+    ]) {
+      const inputs = form.current?.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)
+      inputs?.forEach((input) => {
+        if (input.value === value) input.checked = true
+      })
+    }
+    recount()
   }, [])
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
 
   const recount = () => {
     if (!form.current) return
+    setDraft('')
     const fd = new FormData(form.current)
     setAnswered(new Set(REQUIRED.filter((n) => String(fd.get(n) ?? '').trim() !== '')))
   }
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const fd = new FormData(e.currentTarget)
-    // TODO(fieldworks): post `fd` to your CRM / form endpoint. For now it only confirms locally.
-    setSent({
-      name: String(fd.get('name') ?? ''),
-      company: String(fd.get('company') ?? ''),
-      location: String(fd.get('location') ?? ''),
-      email: String(fd.get('email') ?? ''),
-      apps: fd.getAll('apps').map((v) => APP_OPTIONS.find((o) => o.value === v)?.label ?? String(v)),
-      week: String(fd.get('week') ?? ''),
+    const fields = Array.from(
+      e.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, textarea, select'),
+    )
+    const lines = fields.flatMap((field) => {
+      if (!field.value.trim()) return []
+      if (field instanceof HTMLInputElement && ['checkbox', 'radio'].includes(field.type)) {
+        if (!field.checked) return []
+        if (field.name === 'consent') return ['Fieldworks may contact me about this request.']
+        const label = field.closest('fieldset')?.querySelector('legend')?.firstChild?.textContent?.replace(/\?$/, '')
+        return [`${label}: ${field.nextElementSibling?.textContent}`]
+      }
+      return [
+        `${field
+          .closest('label')
+          ?.querySelector('span')
+          ?.firstChild?.textContent?.replace(/\s*\*?\s*$/, '')}: ${field.value.trim()}`,
+      ]
     })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setDraft(lines.join('\n'))
+    requestAnimationFrame(() => document.getElementById('request')?.focus())
   }
 
   const pct = Math.round((answered.size / REQUIRED.length) * 100)
-
-  const reset = () => {
-    setSent(null)
-    setAnswered(new Set())
-  }
-
-  if (sent) return <Sent s={sent} onReset={reset} />
 
   return (
     <>
       <PageHead
         title="Book A Visit"
-        lead="Tell us about the job and the floor it runs on. An engineer reads every request and comes back within one business day, usually with a time to walk the line."
+        lead="Prepare a site visit request for an engineer. Review the details before sharing them. Fields marked with * are required."
       />
 
       <section className="section book">
         <div className="wrap book__grid">
-          <form ref={form} className="book__form" onSubmit={submit} onChange={recount} onInput={recount}>
+          <form ref={form} className="book__form" onSubmit={submit} onChange={recount} method="post">
             <Step n={1} id="you">
               <div className="form__row">
-                <Field label="Name" name="name" autoComplete="name" required />
-                <Field label="Work Email" name="email" type="email" autoComplete="email" required />
+                <Field label="Name *" name="name" autoComplete="name" required />
+                <Field label="Work Email *" name="email" type="email" autoComplete="email" required />
               </div>
               <div className="form__row">
-                <Field label="Company" name="company" autoComplete="organization" required />
-                <Field label="Your Role" name="role" autoComplete="organization-title" placeholder="Plant manager, CI lead…" />
+                <Field label="Company *" name="company" autoComplete="organization" required />
+                <Field
+                  label="Your Role"
+                  name="role"
+                  autoComplete="organization-title"
+                  placeholder="Plant manager, CI lead…"
+                />
               </div>
               <div className="form__row">
                 <Field label="Phone" name="phone" type="tel" autoComplete="tel" optional />
@@ -117,9 +133,15 @@ export default function BookVisitPage() {
 
             <Step n={2} id="site">
               <div className="form__row">
-                <Field label="Plant Location" name="location" placeholder="City, state" autoComplete="address-level2" required />
+                <Field
+                  label="Plant Location *"
+                  name="location"
+                  placeholder="City, state"
+                  autoComplete="address-level2"
+                  required
+                />
                 <label className="field">
-                  <span className="mono">Industry</span>
+                  <span className="mono">Industry *</span>
                   <select name="industry" required defaultValue="">
                     <option value="" disabled>
                       Choose one
@@ -151,16 +173,9 @@ export default function BookVisitPage() {
             </Step>
 
             <Step n={3} id="job">
-              <Choices
-                legend="Which Applications?"
-                note="Pick any that apply"
-                name="apps"
-                multiple
-                defaultValue={prefill.app ? [prefill.app] : []}
-                options={APP_OPTIONS}
-              />
+              <Choices legend="Which Applications?" note="Pick any that apply" name="apps" multiple options={APP_OPTIONS} />
               <label className="field">
-                <span className="mono">The Job</span>
+                <span className="mono">The Job *</span>
                 <textarea
                   name="job"
                   rows={5}
@@ -210,17 +225,12 @@ export default function BookVisitPage() {
                   { value: '3m', label: 'Within 3 Months' },
                 ]}
               />
-              <Choices
-                legend="How Would You Like To Pay?"
-                name="model"
-                defaultValue={prefill.plan ? [prefill.plan] : []}
-                options={PLANS}
-              />
+              <Choices legend="How Would You Like To Pay?" name="model" options={PLANS} />
               <p className="book__aside-note">
                 Not sure what these mean? See{' '}
-                <Link href="/#pricing" className="link">
+                <a href="/pricing" target="_blank" rel="noopener" className="link">
                   how pricing works
-                </Link>
+                </a>
                 . You can change your mind after the visit.
               </p>
               <Choices
@@ -253,7 +263,11 @@ export default function BookVisitPage() {
                 <span className="mono">
                   Anything We Should Know <i>Optional</i>
                 </span>
-                <textarea name="notes" rows={3} placeholder="PPE, site access, an NDA to sign first, who else should be on the walk…" />
+                <textarea
+                  name="notes"
+                  rows={3}
+                  placeholder="PPE, site access, an NDA to sign first, who else should be on the walk…"
+                />
               </label>
               <label className="consent">
                 <input type="checkbox" name="consent" required />
@@ -261,10 +275,10 @@ export default function BookVisitPage() {
                   <Icon.Check width={14} height={14} />
                 </span>
                 <span>
-                  Fieldworks can contact me about this request. We handle your details as described in our{' '}
-                  <Link href="/privacy" className="link">
+                  * Fieldworks can contact me about this request. We handle your details as described in our{' '}
+                  <a href="/privacy" target="_blank" rel="noopener" className="link">
                     privacy policy
-                  </Link>
+                  </a>
                   .
                 </span>
               </label>
@@ -272,10 +286,34 @@ export default function BookVisitPage() {
 
             <div className="book__submit">
               <button className="btn btn--ink btn--lg" type="submit">
-                Request A Site Visit <Icon.Arrow width={16} height={16} />
+                Review My Request <Icon.Arrow width={16} height={16} />
               </button>
-              <span className="muted">An engineer replies within one business day.</span>
+              <span className="muted">Your details stay in this browser until you share them.</span>
             </div>
+            {draft && (
+              <section id="request" className="form-card request" tabIndex={-1}>
+                <h2 className="h3">Your Visit Request</h2>
+                <p>Nothing has been sent. Save a copy to share with your engineer.</p>
+                <pre>{draft}</pre>
+                <div className="page-head__actions">
+                  {!SITE.email.endsWith('.example') && (
+                    <a
+                      className="btn btn--ink"
+                      href={`mailto:${SITE.email}?subject=Site%20visit&body=${encodeURIComponent(draft)}`}
+                    >
+                      Open Email Draft
+                    </a>
+                  )}
+                  <a
+                    className="btn btn--ghost"
+                    href={`data:text/plain;charset=utf-8,${encodeURIComponent(draft)}`}
+                    download="fieldworks-visit.txt"
+                  >
+                    Save Request
+                  </a>
+                </div>
+              </section>
+            )}
           </form>
 
           <aside className="book__aside">
@@ -287,12 +325,15 @@ export default function BookVisitPage() {
                 </span>
                 <span className="mono muted">Request Complete</span>
               </div>
-              <div className="meter__track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Request complete">
-                <motion.div
-                  className="meter__fill book__fill"
-                  animate={{ scaleX: pct / 100 }}
-                  transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                />
+              <div
+                className="meter__track"
+                role="progressbar"
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Request complete"
+              >
+                <div className="meter__fill book__fill" style={{ transform: `scaleX(${pct / 100})` }} />
               </div>
               <ol className="book__steps">
                 {STEPS.map((s, i) => {
@@ -312,23 +353,27 @@ export default function BookVisitPage() {
               </ol>
             </div>
             <div className="book__panel book__panel--plain">
-              <h2 className="h3">What Happens Next</h2>
+              <h2 className="h3">After You Share Your Request</h2>
               <ol className="next">
-                {['An engineer reads your request and replies within one business day.', 'A 30-minute call to size the job and the payback.', 'A site walk, usually within the week. No charge, no obligation.'].map(
-                  (s, i) => (
-                    <li key={s}>
-                      <span className="mono">0{i + 1}</span>
-                      {s}
-                    </li>
-                  ),
-                )}
+                {[
+                  'An engineer reads your request and replies within one business day.',
+                  'A 30-minute call to size the job and the payback.',
+                  'A site walk, usually within the week. No charge, no obligation.',
+                ].map((s, i) => (
+                  <li key={s}>
+                    <span className="mono">0{i + 1}</span>
+                    {s}
+                  </li>
+                ))}
               </ol>
-              <p className="contact__mail">
-                Rather write?{' '}
-                <a href={`mailto:${SITE.email}`} className="link">
-                  {SITE.email}
-                </a>
-              </p>
+              {!SITE.email.endsWith('.example') && (
+                <p className="contact__mail">
+                  Rather write?{' '}
+                  <a href={`mailto:${SITE.email}`} className="link">
+                    {SITE.email}
+                  </a>
+                </p>
+              )}
             </div>
           </aside>
         </div>
@@ -374,90 +419,27 @@ function Choices({
   name,
   options,
   multiple = false,
-  defaultValue = [],
 }: {
   legend: string
   note?: string
   name: string
   options: { value: string; label: string }[]
   multiple?: boolean
-  defaultValue?: string[]
 }) {
   return (
     <fieldset className="choices">
       <legend className="mono">
-        {legend} {note && <i>{note}</i>}
+        {legend}
+        {REQUIRED.includes(name) && ' *'} {note && <i>{note}</i>}
       </legend>
       <div className="choices__row">
         {options.map((o) => (
           <label className="chip" key={o.value}>
-            <input type={multiple ? 'checkbox' : 'radio'} name={name} value={o.value} defaultChecked={defaultValue.includes(o.value)} />
+            <input type={multiple ? 'checkbox' : 'radio'} name={name} value={o.value} required={REQUIRED.includes(name)} />
             <span>{o.label}</span>
           </label>
         ))}
       </div>
     </fieldset>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* sent                                                                 */
-/* ------------------------------------------------------------------ */
-
-type Summary = { name: string; company: string; location: string; email: string; apps: string[]; week: string }
-
-function Sent({ s, onReset }: { s: Summary; onReset: () => void }) {
-  const first = s.name.split(' ')[0]
-  const rows = [
-    { k: 'Company', v: s.company },
-    { k: 'Plant', v: s.location },
-    { k: 'Applications', v: s.apps.length ? s.apps.join(', ') : 'To discuss' },
-    { k: 'Earliest Visit', v: s.week ? new Date(s.week + 'T00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Flexible' },
-  ]
-  return (
-    <>
-      <PageHead
-        title="Request Received"
-        lead={
-          <>
-            {first ? `Thanks, ${first}. ` : 'Thanks. '}Your request is with our engineering team. We’ll reply to <b>{s.email}</b> within one business day, usually with a
-            time to walk the line.
-          </>
-        }
-      />
-      <section className="section book">
-        <div className="wrap book__grid">
-          <div className="form-card book__sent">
-            <div className="form-done__icon">
-              <Icon.Check width={22} height={22} />
-            </div>
-            <h2 className="h3">Your Request</h2>
-            <dl className="specs specs--rows">
-              {rows.map((r) => (
-                <div key={r.k}>
-                  <dt className="mono">{r.k}</dt>
-                  <dd>{r.v}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="muted">
-              In the meantime, a short phone video of the job helps a lot. Reply to our email with it, or send it to{' '}
-              <a className="link" href={`mailto:${SITE.email}`}>
-                {SITE.email}
-              </a>
-              .
-            </p>
-            <div className="book__sent-actions">
-              <Link className="btn btn--ink" href="/applications">
-                Browse Applications
-              </Link>
-              <button className="btn btn--ghost" onClick={onReset}>
-                Send Another Request
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </>
   )
 }

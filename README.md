@@ -14,14 +14,15 @@ npm run preview   # serve dist/
 
 | Path | What it is |
 | --- | --- |
-| `src/router.tsx` | A tiny History-API router: `usePath`, `navigate`, `<Link>` (`/#pricing` jumps to a home section) |
-| `src/pages/` | Applications, Book Visit, About, Careers, Privacy Policy / Terms & Conditions (`Legal.tsx`), 404 |
-| `src/components/page.tsx` | `PageHead` (headline + lead + ruler) and `CtaBand`, shared by every inner page |
-| `src/content/applications.tsx` | The five cells, used by the home cards, the Applications page, the visit form and the footer |
-| `src/styles/pages.css` | Styles for the inner pages |
-| `src/components/Hero.tsx` | Centred headline, the plant from the air on load; the first scroll dives the camera down into the section while the page holds still (hover a cell to bring it forward) |
-| `src/sections/Story.tsx` | 01 The gap, 02 Approach, 03 Applications, 04 Process |
-| `src/sections/Business.tsx` | 05 Pricing, 06 Cost curve, 07 Long game, Contact, Footer |
+| `src/App.tsx` | Page paths, metadata, shared navigation and footer |
+| `scripts/prerender.mjs` | Generates separate HTML documents at build time |
+| `src/pages/` | Home, Applications, application details, Approach, Pricing, About, Careers, Book Visit, legal pages and 404 |
+| `src/components/page.tsx` | Shared page headings and calls to action |
+| `src/components/Clients.tsx` | Pausable logo marquee with a static layout for reduced motion |
+| `src/components/Deployment.tsx` | Homepage accordion and full deployment timeline |
+| `src/content/applications.tsx` | The five cells shared by the homepage, catalog, visit form and footer |
+| `public/cells/` | WebP illustrations rendered from the factory models |
+| `src/components/Hero.tsx` | Interactive factory with a still illustration during loading and on devices without WebGL 2 |
 | `src/site.ts` | Contact email + social links |
 | `src/styles/` | Design tokens (`global.css`) and section styles (`sections.css`) |
 | `src/scene/` | The 3D floor |
@@ -114,21 +115,20 @@ Handy URL params for reviewing the scene:
 
 ### Pages
 
-`/applications`, `/book-visit`, `/about`, `/careers`, `/privacy`, `/terms`. Routes live in `src/App.tsx` and each page
-is lazy-loaded. The host has to serve `index.html` for every path (an SPA fallback); Vite's dev and preview servers
-already do. `/book-visit?app=palletizing&plan=output` pre-selects an application and a pricing model. The Applications
-page and the pricing cards link there that way.
+Run `npm run build` to generate HTML for every page. Deploy `dist/` at the domain root with directory
+indexes enabled and use `404.html` for missing paths. Remove any catch-all rewrite to the homepage.
+The development server uses a shared template. Use `npm run preview` to test the built pages.
 
-## Before launch — placeholders to replace
+Each page uses normal links. React hydrates the current document and loads the 3D scene only on the homepage.
+Old links such as `/#pricing` and `/#approach` redirect to the new pages. The visit form accepts
+`/book-visit?app=palletizing&plan=output` to preselect an application and payment model.
 
-- `src/site.ts` — the contact, careers and privacy emails, the LinkedIn URL, and the legal entity, registered address
-  and governing law used on the Privacy Policy and Terms pages. Have counsel review both pages.
-- **01 The gap** — the 74% / 0.3% figures came from a tweet citing Anthropic research. Confirm the
-  primary source and link it (`TODO(fieldworks)` in `Story.tsx`).
-- **06 Cost curve** — the "first cells → next target" numbers are illustrative (`TODO` in `Business.tsx`).
-- Application specs (e.g. "Up to 20 kg"), the "~10 weeks" timeline and plan details — adjust to what you actually offer.
-- The contact form and the Book Visit form only confirm locally. Wire `Contact` in `Business.tsx` and `submit` in
-  `pages/BookVisit.tsx` to your CRM or form endpoint.
-- Careers roles, locations, benefits and hiring steps (`pages/Careers.tsx`) are a starting set. Apply buttons open an
-  email to the careers address.
-- Application sheet figures (payload, rate, footprint) in `content/applications.tsx` are typical values.
+## Before launch
+
+- Verify the client relationships and logo permissions. The 15 logos in `public/clients/` come from
+  [TRC’s clients and partners page](https://www.theroboticscompany.in/clients). The marquee applies a monochrome filter in CSS.
+- Update email addresses, LinkedIn and legal details in `src/site.ts`. Have counsel review the legal pages.
+- Book Visit prepares a downloadable request locally. A real contact address also enables an email draft.
+  Connect a form endpoint to receive submissions automatically.
+- Confirm the application specifications, deployment timeline, pricing terms, job descriptions and benefits.
+  Careers links use the configured email address.

@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react'
-import { Link, usePath } from '../router'
+import { useEffect, useRef, useState } from 'react'
 import { Icon, LogoMark } from './ui'
 
 const LINKS = [
   { href: '/applications', label: 'Applications' },
-  { href: '/#approach', label: 'Approach' },
-  { href: '/#pricing', label: 'Pricing' },
+  { href: '/approach', label: 'Approach' },
+  { href: '/pricing', label: 'Pricing' },
   { href: '/about', label: 'About' },
   { href: '/careers', label: 'Careers' },
 ]
 
-export function Nav() {
-  const path = usePath()
+export function Nav({ path }: { path: string }) {
+  const menu = useRef<HTMLButtonElement>(null)
+  const header = useRef<HTMLElement>(null)
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -20,46 +20,74 @@ export function Nav() {
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
-  // close the mobile sheet whenever the page changes
-  useEffect(() => setOpen(false), [path])
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: Event) => {
+      if (!header.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        menu.current?.focus()
+      }
+    }
+    const desktop = matchMedia('(min-width: 981px)')
+    const close = () => setOpen(false)
+    desktop.addEventListener('change', close)
+    window.addEventListener('pageshow', close)
+    document.addEventListener('keydown', escape)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      desktop.removeEventListener('change', close)
+      window.removeEventListener('pageshow', close)
+      document.removeEventListener('keydown', escape)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [open])
 
   const current = (href: string) => (href === path || path.startsWith(`${href}/`) ? 'page' : undefined)
 
   return (
-    <header className={`nav${scrolled || open ? ' is-scrolled' : ''}`}>
+    <header ref={header} className={`nav${scrolled || open ? ' is-scrolled' : ''}`}>
       <div className="wrap nav__inner">
-        <Link className="brand" href="/" aria-label="Fieldworks Engineering home">
+        <a className="brand" href="/" aria-label="Fieldworks Engineering home">
           <LogoMark className="brand__mark" />
           <span>
             Fieldworks <span className="brand__sub">Engineering</span>
           </span>
-        </Link>
+        </a>
         <nav className="nav__links" aria-label="Primary">
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} aria-current={current(l.href)}>
+            <a key={l.href} href={l.href} aria-current={current(l.href)}>
               {l.label}
-            </Link>
+            </a>
           ))}
         </nav>
         <div className="nav__cta">
-          <Link className="btn btn--ink" href="/book-visit">
+          <a className="btn btn--ink" href="/book-visit" aria-current={current('/book-visit')}>
             Book Visit
-          </Link>
+          </a>
         </div>
-        <button className="nav__menu" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button
+          ref={menu}
+          aria-controls="mobile-nav"
+          className="nav__menu"
+          aria-label={open ? 'Close menu' : 'Open menu'}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
           {open ? <Icon.Close /> : <Icon.Menu />}
         </button>
       </div>
-      <div className="nav__sheet" hidden={!open}>
+      <nav id="mobile-nav" aria-label="Mobile" className="nav__sheet" hidden={!open}>
         {LINKS.map((l) => (
-          <Link key={l.href} href={l.href} aria-current={current(l.href)} onClick={() => setOpen(false)}>
+          <a key={l.href} href={l.href} aria-current={current(l.href)} onClick={() => setOpen(false)}>
             {l.label}
-          </Link>
+          </a>
         ))}
-        <Link className="btn btn--ink btn--lg" href="/book-visit" onClick={() => setOpen(false)}>
-          Book Visit
-        </Link>
-      </div>
+      </nav>
     </header>
   )
 }

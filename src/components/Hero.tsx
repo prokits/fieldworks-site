@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { motion } from 'motion/react'
 import { CELLS, type CellId } from '../scene/sim'
 import { DIVE_MS, pinnedReveal, reveal } from '../scene/reveal'
 import { Icon } from './ui'
@@ -257,7 +256,8 @@ function useBand(stage: RefObject<HTMLDivElement | null>, on: boolean) {
   }, [stage, on])
 }
 
-export function Hero() {
+// Keep the static illustration until the GPU has drawn the first frame.
+function LiveFloor({ onReady }: { onReady: () => void }) {
   const [hold] = useState(heldView)
   // set before the scene mounts, so it starts on the right frame
   const [mode] = useState(() => {
@@ -269,7 +269,10 @@ export function Hero() {
   const [ready, setReady] = useState(false)
   const [inView, setInView] = useState(true)
   const stage = useRef<HTMLDivElement>(null)
-  const onReady = useCallback(() => setReady(true), [])
+  const handleReady = useCallback(() => {
+    setReady(true)
+    onReady()
+  }, [onReady])
 
   useDive(mode === 'dive', setPhase)
   useBand(stage, mode !== 1)
@@ -284,53 +287,11 @@ export function Hero() {
   }, [])
 
   return (
-    <section className="hero" id="top">
-      <div className="wrap hero__head">
-        <h1 className="display hero__title">
-          {['We put robots', 'to work.'].map((line, i) => (
-            <span className="hero__line" key={line}>
-              <motion.span
-                initial={{ y: '105%' }}
-                animate={{ y: '0%' }}
-                transition={{ duration: 1.1, delay: 0.08 + i * 0.1, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {i === 1 ? (
-                  <>
-                    to <em>work.</em>
-                  </>
-                ) : (
-                  line
-                )}
-              </motion.span>
-            </span>
-          ))}
-        </h1>
-        <motion.p
-          className="lead hero__sub"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        >
-          Fieldworks Engineering designs, builds and supports robotic automation for factories and warehouses. We stay on your floor until the line hits rate.
-        </motion.p>
-        <motion.div
-          className="hero__cta"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.42, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <a className="btn btn--ink btn--lg" href="#applications">
-            See Our Solutions <Icon.Arrow width={16} height={16} />
-          </a>
-        </motion.div>
-      </div>
-
-      <div className="hero__stage" ref={stage}>
-        <div className="hero__canvas">
-          <Suspense fallback={null}>
-            <FactoryScene active={inView} hold={hold} onReady={onReady} />
-          </Suspense>
-        </div>
+    <>
+      <div className="hero__canvas" ref={stage}>
+        <Suspense fallback={null}>
+          <FactoryScene active={inView} hold={hold} onReady={handleReady} />
+        </Suspense>
       </div>
 
       {mode === 'dive' && (
@@ -341,6 +302,57 @@ export function Hero() {
           </svg>
         </div>
       )}
+    </>
+  )
+}
+
+export function Hero() {
+  const [supported, setSupported] = useState(false)
+  const [ready, setReady] = useState(false)
+  const onReady = useCallback(() => setReady(true), [])
+  useEffect(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    setSupported(!!gl)
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  }, [])
+
+  return (
+    <section className="hero" id="top">
+      <div className="wrap hero__head">
+        <h1 className="display hero__title">
+          {['We put robots', 'to work.'].map((line, i) => (
+            <span className="hero__line" key={line}>
+              <span>
+                {i === 1 ? (
+                  <>
+                    to <em>work.</em>
+                  </>
+                ) : (
+                  line
+                )}
+              </span>
+            </span>
+          ))}
+        </h1>
+        <p className="lead hero__sub">
+          Fieldworks Engineering designs, builds and supports robotic automation for factories and warehouses. We stay on your
+          floor until the line hits rate.
+        </p>
+        <div className="hero__cta">
+          <a className="btn btn--ink btn--lg" href="#applications">
+            See Our Solutions <Icon.Arrow width={16} height={16} />
+          </a>
+        </div>
+      </div>
+
+      <div className="hero__stage">
+        <img
+          className={`hero__poster${ready ? ' is-hidden' : ''}`}
+          src="/cells/aerial.webp"
+          alt="An orange factory surrounded by city blocks."
+        />
+        {supported && <LiveFloor onReady={onReady} />}
+      </div>
     </section>
   )
 }
