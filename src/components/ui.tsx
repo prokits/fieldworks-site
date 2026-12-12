@@ -4,11 +4,9 @@ import type { SVGProps } from 'react'
 
 export function LogoMark(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" {...props}>
-      <rect width="32" height="32" rx="8" fill="currentColor" />
-      <path d="M8 24 L12.5 12 L22 14 L22 20" fill="none" stroke="var(--paper)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M5.5 25h7" stroke="var(--paper)" strokeWidth="2.6" strokeLinecap="round" />
-      <circle cx="22" cy="23.2" r="2.2" fill="#FF5B1F" />
+    <svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true" {...props}>
+      <path d="M10 83V50H2V36H10V33Q10 12 32 12H46V26H34Q26 26 26 34V36H49V64Q49 70 54 70T59 64V36H74V64Q74 70 79 70T84 64V36H99V64Q99 84 80 84Q72 84 66.5 78Q61 84 53 84Q34 84 34 64V50H26V83Z" />
+      <path fill="var(--signal)" d="M84 12H99V27H84Z" />
     </svg>
   )
 }

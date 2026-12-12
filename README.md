@@ -119,6 +119,10 @@ Run `npm run build` to generate HTML for every page. Deploy `dist/` at the domai
 indexes enabled and use `404.html` for missing paths. Remove any catch-all rewrite to the homepage.
 The development server uses a shared template. Use `npm run preview` to test the built pages.
 
+Open Graph and X previews use `https://tryfieldworks.com` by default. Set `SITE_URL` at build
+time to override the public origin. Each page uses its own title and description with the shared
+1200 × 630 conveyor image in `public/og.png`.
+
 Each page uses normal links. React hydrates the current document and loads the 3D scene only on the homepage.
 Old links such as `/#pricing` and `/#approach` redirect to the new pages. The visit form accepts
 `/book-visit?app=palletizing&plan=output` to preselect an application and payment model.

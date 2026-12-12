@@ -340,8 +340,6 @@
 .footer__mark {
   width: 40px;
   height: 40px;
-  color: #f3f1ec;
-  --paper: #131313;
 }
 .footer__cols {
   display: grid;
